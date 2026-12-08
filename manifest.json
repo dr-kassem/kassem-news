@@ -1,0 +1,27 @@
+{
+  "background_color": "#ffffff",
+  "description": "قاسم نيوز — منصة إخبارية رقمية عالمية بتغطية موسّعة للبنان والشرق الأوسط، أخبار عاجلة وتحليلات ومتابعة مباشرة للأحداث.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "قاسم نيوز",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "قاسم نيوز",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "https://kassem-news.onrender.com/icon.svg?1b755a2b1cc2dba4",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ]
+}
