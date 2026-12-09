@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import ai
 from app.config import settings
-from app.ingestion import fingerprint, normalize_arabic, truncate, url_hash
+from app.ingestion import fingerprint, normalize_arabic, strip_urls, truncate, url_hash
 from app.ingestion import classify, dedupe
 from app.ingestion.fetch import FetchedItem, fetch_feed
 from app.ingestion.telegram import channel_url, fetch_telegram_channel, normalize_channel
@@ -164,9 +164,9 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
         return "duplicate", None
 
     enriched = _ai_enrich(item, source, ai_budget)
-    title_ar = enriched["title_ar"] if enriched else item.title
-    summary_ar = enriched["summary_ar"] if enriched else (item.summary or item.title)
-    body_text = enriched["summary_ar"] if enriched else _compose_body(item, source)
+    title_ar = strip_urls(enriched["title_ar"] if enriched else item.title)
+    summary_ar = strip_urls(enriched["summary_ar"] if enriched else (item.summary or item.title))
+    body_text = strip_urls(enriched["summary_ar"] if enriched else _compose_body(item, source))
 
     category_slug = classify.detect_category(title_ar, summary_ar)
     region_slug = classify.detect_region(title_ar, summary_ar)

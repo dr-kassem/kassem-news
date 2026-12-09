@@ -4,6 +4,7 @@ from app.ingestion.normalize import (
     normalize_arabic,
     significant_tokens,
     strip_html,
+    strip_urls,
     truncate,
     url_hash,
 )
@@ -13,6 +14,7 @@ __all__ = [
     "normalize_arabic",
     "significant_tokens",
     "strip_html",
+    "strip_urls",
     "truncate",
     "url_hash",
 ]

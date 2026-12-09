@@ -11,6 +11,7 @@ _TATWEEL = "\u0640"
 _PUNCT = re.compile(r"[^\w\s\u0600-\u06FF]", flags=re.UNICODE)
 _WHITESPACE = re.compile(r"\s+")
 _TAGS = re.compile(r"<[^>]+>")
+_URLS = re.compile(r"https?://\S+|www\.\S+", flags=re.IGNORECASE)
 
 # Common Arabic + English stopwords removed before fingerprinting.
 _STOPWORDS = {
@@ -26,6 +27,13 @@ def strip_html(value: str | None) -> str:
     if not value:
         return ""
     text = html.unescape(_TAGS.sub(" ", value))
+    return _WHITESPACE.sub(" ", text).strip()
+
+
+def strip_urls(value: str | None) -> str:
+    if not value:
+        return ""
+    text = _URLS.sub(" ", value)
     return _WHITESPACE.sub(" ", text).strip()
 
 

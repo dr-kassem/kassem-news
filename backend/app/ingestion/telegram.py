@@ -79,8 +79,8 @@ def _extract_text(node) -> str:
     for br in text_node.select("br"):
         br.replace_with("\n")
     raw = text_node.get_text("\n", strip=True)
-    # Normalize spaces but keep line breaks.
-    lines = [norm._WHITESPACE.sub(" ", line).strip() for line in raw.splitlines()]
+    # Normalize spaces but keep line breaks; drop URLs from the news text.
+    lines = [norm.strip_urls(norm._WHITESPACE.sub(" ", line)).strip() for line in raw.splitlines()]
     lines = [line for line in lines if line]
     return "\n".join(lines)
 
