@@ -56,9 +56,9 @@ def test_pipeline_routes_duplicates_and_events(db, seed_data, monkeypatch):
     assert len(published) == 1
     assert "الفائدة" in published[0].title_ar
 
+    # Duplicates are auto-skipped and not stored as duplicate-log rows.
     dup = db.scalars(select(Duplicate)).all()
-    assert len(dup) == 1
-    assert dup[0].duplicate_of_id in {a.id for a in published}
+    assert len(dup) == 0
 
     strike_articles = db.scalars(
         select(Article).where(Article.title_ar.contains("الضاحية"))

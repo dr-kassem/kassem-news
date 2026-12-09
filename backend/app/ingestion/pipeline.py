@@ -19,7 +19,6 @@ from app.models import (
     ArticleStatus,
     Category,
     Country,
-    Duplicate,
     Event,
     EventArticle,
     IngestionError,
@@ -158,9 +157,7 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
             item.title, candidates, rules["duplicate_threshold"]
         )
     if existing is not None or dup_match is not None:
-        target = existing or dup_match
-        db.add(Duplicate(article_id=None, duplicate_of_id=target.id, url=item.url,
-                         similarity=1.0 if existing else dup_score))
+        # Skip duplicates silently (no duplicate log kept).
         return "duplicate", None
 
     enriched = _ai_enrich(item, source, ai_budget)

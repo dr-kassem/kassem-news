@@ -132,7 +132,6 @@ export default function AdminDashboard() {
         <StatCard label="إجمالي الأخبار المجمّعة" value={stats.total_articles} />
         <StatCard label="منشورة" value={stats.published} accent />
         <StatCard label="بانتظار المراجعة" value={stats.pending_review} accent />
-        <StatCard label="مكرّرة (مُكتشفة)" value={stats.duplicates_detected} />
         <StatCard label="عمليات جلب فاشلة" value={stats.failed_fetches} />
         <StatCard label="مصادر نشطة" value={`${stats.active_sources}/${stats.total_sources}`} />
         <StatCard label="أحداث مجمّعة" value={stats.total_events} />
@@ -154,7 +153,6 @@ export default function AdminDashboard() {
                   <th className="py-2 px-2">جديد</th>
                   <th className="py-2 px-2">منشور</th>
                   <th className="py-2 px-2">مراجعة</th>
-                  <th className="py-2 px-2">مكرر</th>
                   <th className="py-2 px-2">الوقت</th>
                 </tr>
               </thead>
@@ -167,7 +165,6 @@ export default function AdminDashboard() {
                     <td className="py-2 px-2">{r.articles_new}</td>
                     <td className="py-2 px-2">{r.articles_published}</td>
                     <td className="py-2 px-2">{r.articles_review}</td>
-                    <td className="py-2 px-2">{r.duplicates}</td>
                     <td className="py-2 px-2">{timeAgo(r.started_at)}</td>
                   </tr>
                 ))}

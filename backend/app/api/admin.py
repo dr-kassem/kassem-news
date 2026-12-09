@@ -271,54 +271,6 @@ def delete_video(filename: str, _: User = Depends(_editor)) -> Response:
     return Response(status_code=204)
 
 
-# --------------------------------------------------------------------------- #
-# Duplicate (repeated) news log
-# --------------------------------------------------------------------------- #
-@router.get("/duplicates", response_model=list[dict])
-def list_duplicates(
-    limit: int = Query(300, ge=1, le=2000),
-    db: Session = Depends(get_db),
-    _: User = Depends(_reviewer),
-) -> list[dict]:
-    rows = db.execute(
-        select(Duplicate, Article.title_ar, Article.url)
-        .outerjoin(Article, Duplicate.duplicate_of_id == Article.id)
-        .order_by(Duplicate.created_at.desc())
-        .limit(limit)
-    ).all()
-    return [
-        {
-            "id": dup.id,
-            "url": dup.url,
-            "similarity": round(dup.similarity, 3),
-            "created_at": dup.created_at,
-            "duplicate_of_id": dup.duplicate_of_id,
-            "duplicate_of_title": title or "",
-            "duplicate_of_url": original_url or "",
-        }
-        for dup, title, original_url in rows
-    ]
-
-
-@router.delete("/duplicates/{duplicate_id}", status_code=204)
-def delete_duplicate(duplicate_id: int, db: Session = Depends(get_db),
-                     _: User = Depends(_editor)) -> Response:
-    dup = db.get(Duplicate, duplicate_id)
-    if dup is None:
-        raise HTTPException(status_code=404, detail="السجل غير موجود")
-    db.delete(dup)
-    db.commit()
-    return Response(status_code=204)
-
-
-@router.delete("/duplicates", status_code=204)
-def clear_duplicates(db: Session = Depends(get_db),
-                     _: User = Depends(_editor)) -> Response:
-    db.query(Duplicate).delete(synchronize_session=False)
-    db.commit()
-    return Response(status_code=204)
-
-
 def _set_status(db: Session, article_id: int, status: ArticleStatus,
                 action: PublishAction, user: User, note: str) -> Article:
     article = db.get(Article, article_id)

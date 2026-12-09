@@ -185,12 +185,6 @@ export const admin = {
     adminFetch<void>(`/api/admin/uploads/videos/${encodeURIComponent(filename)}`, {
       method: "DELETE",
     }),
-  duplicates: (limit = 300) =>
-    adminFetch<DuplicateItem[]>(`/api/admin/duplicates?limit=${limit}`),
-  deleteDuplicate: (id: number) =>
-    adminFetch<void>(`/api/admin/duplicates/${id}`, { method: "DELETE" }),
-  clearDuplicates: () =>
-    adminFetch<void>(`/api/admin/duplicates`, { method: "DELETE" }),
   sources: () => adminFetch<Source[]>("/api/admin/sources"),
   updateSource: (id: number, patch: Partial<Source>) =>
     adminFetch<Source>(`/api/admin/sources/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),

@@ -1,4 +1,4 @@
-export type Category = {
+﻿export type Category = {
   id: number;
   slug: string;
   name_ar: string;
@@ -189,15 +189,6 @@ export type Rule = {
   updated_at: string;
 };
 
-export type DuplicateItem = {
-  id: number;
-  url: string;
-  similarity: number;
-  created_at: string;
-  duplicate_of_id: number | null;
-  duplicate_of_title: string;
-  duplicate_of_url: string;
-};
 
 export type AIStatus = {
   enabled: boolean;
@@ -225,3 +216,4 @@ export type AIEnrichResponse = {
   applied: boolean;
   model: string;
 };
+

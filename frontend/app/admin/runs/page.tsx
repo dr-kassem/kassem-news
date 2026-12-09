@@ -59,7 +59,6 @@ export default function AdminRunsPage() {
                 <th className="py-2 px-2">جديد</th>
                 <th className="py-2 px-2">منشور</th>
                 <th className="py-2 px-2">مراجعة</th>
-                <th className="py-2 px-2">مكرر</th>
                 <th className="py-2 px-2">أخطاء</th>
                 <th className="py-2 px-2">المحفّز</th>
               </tr>
@@ -75,7 +74,6 @@ export default function AdminRunsPage() {
                   <td className="py-2 px-2">{r.articles_new}</td>
                   <td className="py-2 px-2">{r.articles_published}</td>
                   <td className="py-2 px-2">{r.articles_review}</td>
-                  <td className="py-2 px-2">{r.duplicates}</td>
                   <td className="py-2 px-2">{r.errors}</td>
                   <td className="py-2 px-2">{r.trigger}</td>
                 </tr>

@@ -11,7 +11,6 @@ const NAV = [
   { href: "/admin", label: "نظرة عامة" },
   { href: "/admin/review", label: "قائمة المراجعة" },
   { href: "/admin/articles", label: "إدارة الأخبار" },
-  { href: "/admin/duplicates", label: "الأخبار المكرّرة" },
   { href: "/admin/sources", label: "المصادر" },
   { href: "/admin/rules", label: "قواعد النشر" },
   { href: "/admin/runs", label: "التوريد والسجلات" },
