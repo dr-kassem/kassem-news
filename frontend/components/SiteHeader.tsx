@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
@@ -25,7 +25,15 @@ const NAV = [
 
 export default function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  function refresh() {
+    setRefreshing(true);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 700);
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-edge bg-base/95 backdrop-blur-lg">
@@ -43,6 +51,15 @@ export default function SiteHeader() {
           <div className="hidden w-full max-w-[230px] sm:block">
             <SearchBox />
           </div>
+          <button
+            type="button"
+            onClick={refresh}
+            className="rounded-md border border-edge px-3 py-2 text-sm font-bold text-ink-muted hover:border-brand hover:text-brand"
+            aria-label="تحديث"
+            title="تحديث"
+          >
+            <span className={refreshing ? "inline-block animate-spin" : "inline-block"}>↻</span>
+          </button>
           <ThemeToggle />
           <button
             className="rounded-md border border-edge px-3 py-2 text-sm font-bold text-ink-muted lg:hidden"
