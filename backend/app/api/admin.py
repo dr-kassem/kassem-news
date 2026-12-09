@@ -16,6 +16,7 @@ from app.deps import Pagination, get_pagination, require_role
 from app.ingestion import fingerprint, truncate, url_hash
 from app.ingestion.fetch import fetch_feed
 from app.ingestion.pipeline import run_ingestion
+from app.ingestion.telegram import channel_url, fetch_telegram_channel, normalize_channel
 from app.models import (
     Article,
     ArticleStatus,
@@ -546,11 +547,23 @@ def list_sources(db: Session = Depends(get_db), _: User = Depends(_reviewer)):
     return db.scalars(select(Source).order_by(Source.trust_tier, Source.name_ar)).all()
 
 
+def _normalize_source_payload(data: dict) -> dict:
+    if data.get("type") == SourceType.telegram or str(data.get("type")) == "telegram":
+        username = normalize_channel(str(data.get("feed_url") or ""))
+        if not username:
+            raise HTTPException(status_code=400, detail="اسم قناة تيليغرام غير صالح")
+        data["feed_url"] = channel_url(username)
+        if not data.get("homepage"):
+            data["homepage"] = f"https://t.me/{username}"
+    return data
+
+
 @router.post("/sources", response_model=SourceOut, status_code=201)
 def create_source(payload: SourceCreate, db: Session = Depends(get_db), _: User = Depends(_admin)):
     if db.scalar(select(Source).where(Source.slug == payload.slug)):
         raise HTTPException(status_code=409, detail="المعرّف موجود مسبقاً")
-    source = Source(**payload.model_dump())
+    data = _normalize_source_payload(payload.model_dump())
+    source = Source(**data)
     db.add(source)
     db.commit()
     db.refresh(source)
@@ -563,7 +576,15 @@ def update_source(source_id: int, payload: SourceUpdate, db: Session = Depends(g
     source = db.get(Source, source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="المصدر غير موجود")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if "feed_url" in updates and source.type == SourceType.telegram:
+        username = normalize_channel(str(updates.get("feed_url") or ""))
+        if not username:
+            raise HTTPException(status_code=400, detail="اسم قناة تيليغرام غير صالح")
+        updates["feed_url"] = channel_url(username)
+        if not source.homepage:
+            source.homepage = f"https://t.me/{username}"
+    for field, value in updates.items():
         setattr(source, field, value)
     db.commit()
     db.refresh(source)
@@ -575,6 +596,11 @@ def test_source(source_id: int, db: Session = Depends(get_db), _: User = Depends
     source = db.get(Source, source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="المصدر غير موجود")
+    if source.type == SourceType.telegram:
+        result = fetch_telegram_channel(source.feed_url)
+        if result.ok:
+            return SourceTestResult(ok=True, message=f"القناة تعمل ({len(result.items)} منشور)", entries=len(result.items))
+        return SourceTestResult(ok=False, message=result.error)
     if source.type != SourceType.rss or not source.feed_url:
         return SourceTestResult(ok=False, message="لا يوجد رابط خلاصة صالح للاختبار")
     result = fetch_feed(source.feed_url, max_retries=0)

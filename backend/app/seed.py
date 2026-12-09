@@ -110,6 +110,55 @@ SOURCES = [
      "feed_url": "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=LB&ceid=LB:ar",
      "homepage": "https://news.google.com", "trust_tier": 2, "requires_review": True,
      "is_active": True, "rights_note": "بحث أخبار الشرق الأوسط؛ يخضع للمراجعة."},
+    # --- Telegram public channels (web preview) ---
+    {"slug": "tg-s-e-c-r", "name_ar": "S_EC_r (تيليغرام)", "name_en": "S_EC_r (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/S_EC_r", "homepage": "https://t.me/S_EC_r",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-rasedal3ado138e", "name_ar": "rasedal3ado138e (تيليغرام)", "name_en": "rasedal3ado138e (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/rasedal3ado138e", "homepage": "https://t.me/rasedal3ado138e",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-rasedaadow", "name_ar": "rasedaadow (تيليغرام)", "name_en": "rasedaadow (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/rasedaadow", "homepage": "https://t.me/rasedaadow",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-radwan313", "name_ar": "radwan313 (تيليغرام)", "name_en": "radwan313 (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/radwan313", "homepage": "https://t.me/radwan313",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-n12chat", "name_ar": "N12chat (تيليغرام)", "name_en": "N12chat (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/N12chat", "homepage": "https://t.me/N12chat",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-c-military1", "name_ar": "C_Military1 (تيليغرام)", "name_en": "C_Military1 (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/C_Military1", "homepage": "https://t.me/C_Military1",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-mehwargun", "name_ar": "mehwargun (تيليغرام)", "name_en": "mehwargun (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/mehwargun", "homepage": "https://t.me/mehwargun",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-m-khalili93", "name_ar": "m_khalili93 (تيليغرام)", "name_en": "m_khalili93 (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/m_khalili93", "homepage": "https://t.me/m_khalili93",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-mehwar-lyaqin", "name_ar": "mehwar_lyaqin (تيليغرام)", "name_en": "mehwar_lyaqin (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/mehwar_lyaqin", "homepage": "https://t.me/mehwar_lyaqin",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-cabinetisrael", "name_ar": "cabinetisrael (تيليغرام)", "name_en": "cabinetisrael (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/cabinetisrael", "homepage": "https://t.me/cabinetisrael",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-criminal-russia-news", "name_ar": "criminal_russia_news (تيليغرام)", "name_en": "criminal_russia_news (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/criminal_russia_news", "homepage": "https://t.me/criminal_russia_news",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
+    {"slug": "tg-alibk3", "name_ar": "Alibk3 (تيليغرام)", "name_en": "Alibk3 (Telegram)",
+     "type": SourceType.telegram, "feed_url": "https://t.me/s/Alibk3", "homepage": "https://t.me/Alibk3",
+     "trust_tier": 2, "requires_review": True, "is_active": True,
+     "rights_note": "قناة تيليغرام عامة؛ تُستورد المنشورات مع الإحالة للمصدر وتخضع للمراجعة."},
     # --- Inactive by default: require licensed API or an explicit agreement ---
     {"slug": "reuters", "name_ar": "رويترز", "name_en": "Reuters",
      "feed_url": "", "homepage": "https://www.reuters.com", "trust_tier": 1,
@@ -147,7 +196,8 @@ def seed(db: Session) -> None:
 
     for data in SOURCES:
         if db.scalar(select(Source).where(Source.slug == data["slug"])) is None:
-            db.add(Source(type=SourceType.rss, language="ar", **data))
+            payload = {"type": SourceType.rss, "language": "ar", **data}
+            db.add(Source(**payload))
 
     ensure_default_rules(db)
 

@@ -37,6 +37,7 @@ class Role(str, enum.Enum):
 class SourceType(str, enum.Enum):
     rss = "rss"
     api = "api"
+    telegram = "telegram"
 
 
 class ArticleStatus(str, enum.Enum):

@@ -13,6 +13,7 @@ from app.config import settings
 from app.ingestion import fingerprint, normalize_arabic, truncate, url_hash
 from app.ingestion import classify, dedupe
 from app.ingestion.fetch import FetchedItem, fetch_feed
+from app.ingestion.telegram import channel_url, fetch_telegram_channel, normalize_channel
 from app.models import (
     Article,
     ArticleStatus,
@@ -29,6 +30,7 @@ from app.models import (
     RunStatus,
     Sensitivity,
     Source,
+    SourceType,
     VerificationStatus,
 )
 from app.publishing import evaluate, get_rules
@@ -220,18 +222,24 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
     return "new", article
 
 
+def _fetch_source(source: Source):
+    if source.type == SourceType.telegram or source.type.value == "telegram":
+        return fetch_telegram_channel(source.feed_url)
+    return fetch_feed(source.feed_url)
+
+
 def ingest_source(db: Session, source: Source, rules: dict, run: IngestionRun,
                   categories, regions, countries,
                   ai_budget: dict | None = None) -> SourceOutcome:
     outcome = SourceOutcome()
-    result = fetch_feed(source.feed_url)
+    result = _fetch_source(source)
     source.last_fetched_at = datetime.now(timezone.utc)
     if not result.ok:
         outcome.error = result.error
         source.last_status = f"خطأ: {result.error}"[:200]
         db.add(IngestionError(run_id=run.id, source_id=source.id,
                               message=result.error, retry_count=result.retries))
-        logger.warning("feed failed", extra={"source_id": source.id})
+        logger.warning("feed failed", extra={"source_id": source.id, "type": source.type.value})
         db.commit()
         return outcome
 

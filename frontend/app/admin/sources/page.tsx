@@ -63,6 +63,7 @@ export default function AdminSourcesPage() {
     trust_tier: 2,
     requires_review: true,
     is_active: true,
+    type: "rss" as "rss" | "telegram",
   });
   const [saving, setSaving] = useState(false);
 
@@ -81,7 +82,7 @@ export default function AdminSourcesPage() {
         language: "ar",
       });
       setMsg(`تمت إضافة المصدر «${created.name_ar}». سيُلتقط في دورة التوريد القادمة.`);
-      setForm({ name_ar: "", name_en: "", slug: "", feed_url: "", homepage: "", trust_tier: 2, requires_review: true, is_active: true });
+      setForm({ name_ar: "", name_en: "", slug: "", feed_url: "", homepage: "", trust_tier: 2, requires_review: true, is_active: true, type: "rss" });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر إضافة المصدر");
@@ -96,7 +97,7 @@ export default function AdminSourcesPage() {
     <div>
       <AdminPageHeader
         title="إدارة المصادر"
-        description="إضافة مصادر جديدة (RSS/Atom)، تفعيل/تعطيل المصادر وتحديد خضوعها للمراجعة الإلزامية، مع اختبار مباشر لخلاصة RSS."
+        description="إضافة مصادر جديدة (RSS/Atom أو قناة تيليغرام عامة)، تفعيل/تعطيل المصادر وتحديد خضوعها للمراجعة الإلزامية، مع اختبار مباشر للمصدر."
       />
       {error && <p className="mb-3 text-brand-bright text-sm">{error}</p>}
       {msg && <p className="mb-3 text-sm text-ink">{msg}</p>}
@@ -104,11 +105,18 @@ export default function AdminSourcesPage() {
       <section className="card p-4 space-y-3">
         <h2 className="font-extrabold">إضافة مصدر جديد</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="col-span-2 grid gap-1 text-xs font-semibold text-ink-muted">
-            رابط الخلاصة (RSS/Atom) *
+          <label className="grid gap-1 text-xs font-semibold text-ink-muted">
+            نوع المصدر *
+            <select value={form.type} onChange={(e) => setField("type", e.target.value)} className="input">
+              <option value="rss">RSS / Atom</option>
+              <option value="telegram">قناة تيليغرام</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs font-semibold text-ink-muted">
+            {form.type === "telegram" ? "اسم القناة أو رابطها *" : "رابط الخلاصة (RSS/Atom) *"}
             <input
               dir="ltr"
-              placeholder="https://example.com/rss.xml"
+              placeholder={form.type === "telegram" ? "@channel_name أو https://t.me/channel_name" : "https://example.com/rss.xml"}
               value={form.feed_url}
               onChange={(e) => setField("feed_url", e.target.value)}
               className="input"
@@ -170,6 +178,7 @@ export default function AdminSourcesPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold">{s.name_ar}</h3>
+                  <span className="badge border-edge text-ink-muted">{s.type === "telegram" ? "تيليغرام" : "RSS"}</span>
                   <span className="badge border-edge text-ink-muted">ثقة {s.trust_tier}</span>
                   <span className={`badge ${s.is_active ? "border-green-800 text-green-300 bg-green-900/30" : "border-edge text-ink-muted"}`}>
                     {s.is_active ? "نشط" : "معطّل"}
@@ -188,7 +197,7 @@ export default function AdminSourcesPage() {
               </div>
               <div className="flex flex-col gap-2 shrink-0">
                 <button onClick={() => test(s)} disabled={busy === s.id || !s.feed_url} className="btn-ghost px-3 py-1.5 text-xs">
-                  اختبار الخلاصة
+                  {s.type === "telegram" ? "اختبار القناة" : "اختبار الخلاصة"}
                 </button>
                 <button onClick={() => toggle(s, "is_active")} disabled={busy === s.id} className="btn-ghost px-3 py-1.5 text-xs">
                   {s.is_active ? "تعطيل" : "تفعيل"}
