@@ -1,7 +1,8 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Kassem News</string>
-    <string name="title_activity_main">Kassem News</string>
+    <string name="app_name">Kassem News Admin</string>
+    <string name="title_activity_main">Kassem News Admin</string>
     <string name="package_name">news.kassem.app</string>
     <string name="custom_url_scheme">news.kassem.app</string>
 </resources>
+
