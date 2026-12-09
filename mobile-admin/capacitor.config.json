@@ -1,0 +1,13 @@
+﻿{
+  "appId": "news.kassem.admin",
+  "appName": "Kassem News Admin",
+  "webDir": "www",
+  "server": {
+    "url": "https://kassem-news.onrender.com/admin/login",
+    "cleartext": false,
+    "allowNavigation": ["kassem-news.onrender.com", "*.onrender.com"]
+  },
+  "android": {
+    "backgroundColor": "#0c0a09"
+  }
+}

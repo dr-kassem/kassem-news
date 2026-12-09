@@ -1,9 +1,9 @@
 ﻿{
   "appId": "news.kassem.app",
-  "appName": "Kassem News Admin",
+  "appName": "Kassem News",
   "webDir": "www",
   "server": {
-    "url": "https://kassem-news.onrender.com/admin/login",
+    "url": "https://kassem-news.onrender.com",
     "cleartext": false,
     "allowNavigation": ["kassem-news.onrender.com", "*.onrender.com"]
   },
