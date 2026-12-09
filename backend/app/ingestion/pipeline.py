@@ -90,9 +90,10 @@ def _ai_enrich(
 ) -> dict[str, str] | None:
     if ai_budget is None or ai_budget.get("remaining", 0) <= 0:
         return None
-    if not (settings.ai_summarize_on_ingest and ai.is_configured()):
+    if not ai.is_configured():
         return None
-    if _looks_arabic(f"{item.title} {item.summary or ''}"):
+    text = f"{item.title} {item.summary or ''}"
+    if _looks_arabic(text):
         return None
     enriched = ai.translate_and_summarize(
         item.title, item.summary or "", source.name_ar if source else ""
@@ -290,11 +291,8 @@ def run_ingestion(db: Session, trigger: str = "scheduled",
     db.commit()
 
     categories, regions, countries = _taxonomy_maps(db)
-    ai_budget = (
-        {"remaining": settings.ai_ingest_max_per_run}
-        if settings.ai_summarize_on_ingest
-        else None
-    )
+    # Budget for non-Arabic translation (and optional AI summaries).
+    ai_budget = {"remaining": settings.ai_ingest_max_per_run} if ai.is_configured() else None
 
     for source in sources:
         try:

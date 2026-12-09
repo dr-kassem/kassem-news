@@ -193,6 +193,14 @@ def _chat_json(
     return (parsed, model) if parsed is not None else None
 
 
+def _looks_hebrew(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return False
+    hebrew = sum(1 for c in letters if "\u0590" <= c <= "\u05FF")
+    return hebrew / len(letters) >= 0.2
+
+
 def translate_and_summarize(
     title: str,
     text: str,
@@ -200,6 +208,14 @@ def translate_and_summarize(
 ) -> dict[str, str] | None:
     """Return ``{"title_ar", "summary_ar"}`` in Arabic, or ``None`` on failure."""
     body = (text or "").strip()
+    src_hint = source_name or "غير محدد"
+    lang_hint = ""
+    if _looks_hebrew(f"{title} {body}"):
+        lang_hint = (
+            "\nملاحظة مهمة: النص الأصلي عبري. اكتب الصياغة بالعربية فقط، "
+            "وابدأ الملخص بعبارة «وسائل إعلام عبرية:» ثم لخص الخبر. "
+            "ولا تترك أي عبارة عبرية في الناتج."
+        )
     messages = [
         {"role": "system", "content": EDITOR_SYSTEM},
         {
@@ -208,8 +224,10 @@ def translate_and_summarize(
                 "حوّل الخبر التالي إلى العربية وجودة تحريرية عالية.\n"
                 "أعد JSON فقط بالشكل: "
                 '{"title_ar": "...", "summary_ar": "..."}\n'
+                "الناتج يجب أن يكون بالعربية فقط.\n"
                 "الملخص في حدود 45 كلمة، دون حشو ودون اختلاق.\n"
-                f"المصدر: {source_name or 'غير محدد'}\n"
+                f"المصدر: {src_hint}"
+                f"{lang_hint}\n"
                 f"العنوان الأصلي: {title}\n"
                 f"النص الأصلي:\n{body[:4000]}"
             ),
