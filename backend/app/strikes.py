@@ -1,22 +1,59 @@
 """Live strike/raid feed for the «الغارات» section.
 
-Source: Telegram public channel redlinkleb only (as requested).
+Sources:
+- ajwa2.com public field reports (original source)
+- Telegram public channel redlinkleb (additional source)
+
 Results are cached briefly in-process.
 """
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any
 
+import httpx
+
+from app.config import settings
 from app.ingestion.telegram import fetch_telegram_channel
 
 logger = logging.getLogger("kassem.strikes")
 
-SOURCE_URL = "https://t.me/s/redlinkleb"
+AJWA2_REPORTS_URL = "https://ajwa2.com/api/v1/reports"
+REDLINKLEB_URL = "https://t.me/s/redlinkleb"
 CACHE_TTL_SECONDS = 60
 
-_TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
+# ajwa2 `type` code -> (Arabic label, category bucket)
+_TYPE_CATALOG: dict[str, tuple[str, str]] = {
+    "uav": ("مسيّرة استطلاع", "طيران"),
+    "drone": ("درون", "طيران"),
+    "fighter": ("طيران حربي", "طيران"),
+    "helicopter": ("طيران مروحي", "طيران"),
+    "tank": ("دبابة ميركافا", "ميداني"),
+    "raid_fighter": ("غارة جوية حربية", "اعتداء"),
+    "raid_drone": ("غارة - مسيّرة", "اعتداء"),
+    "raid_helicopter": ("غارة - مروحي", "اعتداء"),
+    "tank_shelling": ("قصف دبابة ميركافا", "اعتداء"),
+    "bomb_drone": ("قنبلة مسيّرة", "اعتداء"),
+    "bomb_quad": ("قنبلة من درون", "اعتداء"),
+    "artillery": ("قصف مدفعي", "اعتداء"),
+    "sweeping": ("تمشيط بالأسلحة", "اعتداء"),
+    "explosion": ("تفجير", "اعتداء"),
+    "infiltration": ("تسلل مشاة", "اعتداء"),
+    "infantry": ("تسلل مدرّع", "اعتداء"),
+    "flares": ("قنابل مضيئة", "اعتداء"),
+    "shelling": ("قصف عام", "اعتداء"),
+}
+
+# Natural phenomena reported by ajwa2, out of scope for a strikes section.
+_EXCLUDED_TYPES = {"lightning", "earthquake"}
+
+# Upstream descriptions may carry an inline "(المصدر: ...)" note; the feed is
+# presented under the platform's own attribution, so drop it.
+_SOURCE_RE = re.compile(r"\s*[\(\[]المصدر:[^\)\]]*[\)\]]\s*")
+
+_TG_TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
     ("درون", ("درون/مسيرة", "طيران")),
     ("مسيرة", ("درون/مسيرة", "طيران")),
     ("طيران", ("طيران حربي", "طيران")),
@@ -30,35 +67,76 @@ _TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
     ("توغل", ("توغل", "ميداني")),
     ("تسلل", ("تسلل", "ميداني")),
 ]
-
 _NON_DRONE_MARKERS = ("دراجات", "نارية", "سيارات", "تضامنية", "احتجاج", "مسير شعبي")
 
 _cache: dict[str, Any] = {"at": 0.0, "items": []}
 
 
 def type_label(code: str) -> str:
-    for key, (label, _cat) in _TYPE_RULES:
-        if key == code:
-            return label
-    return "حدث ميداني"
+    return _TYPE_CATALOG.get(code, ("حدث ميداني", "ميداني"))[0]
 
 
 def type_category(code: str) -> str:
-    for key, (_label, cat) in _TYPE_RULES:
-        if key == code:
-            return cat
-    return "ميداني"
+    return _TYPE_CATALOG.get(code, ("حدث ميداني", "ميداني"))[1]
 
 
-def _detect_type(text: str) -> tuple[str, str, str]:
+def _clean_description(text: str) -> str:
+    if not text:
+        return ""
+    text = _SOURCE_RE.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _normalize_ajwa2(report: dict) -> dict | None:
+    code = str(report.get("type") or "").strip()
+    if not code or code in _EXCLUDED_TYPES:
+        return None
+    # Skip generic uncategorized bucket from display.
+    label = type_label(code)
+    if code == "event" or label == "حدث ميداني":
+        return None
+    return {
+        "id": str(report.get("id") or ""),
+        "short_code": str(report.get("short_code") or ""),
+        "type": code,
+        "type_label": label,
+        "category": type_category(code),
+        "city_name": str(report.get("city_name") or "").strip(),
+        "description": _clean_description(report.get("description") or ""),
+        "lat": report.get("lat"),
+        "lon": report.get("lon"),
+        "created_at": str(report.get("created_at") or ""),
+        "approximate_location": bool(report.get("approximate_location", True)),
+        "location_precision_m": report.get("location_precision_m"),
+        "evidence_label": str(report.get("evidence_label") or ""),
+    }
+
+
+def _fetch_ajwa2() -> list[dict]:
+    headers = {
+        "User-Agent": settings.ingestion_user_agent,
+        "Accept": "application/json",
+    }
+    with httpx.Client(timeout=15.0, headers=headers, follow_redirects=True) as client:
+        resp = client.get(AJWA2_REPORTS_URL, params={"window": "24h"})
+        resp.raise_for_status()
+        payload = resp.json()
+    items: list[dict] = []
+    for raw in payload.get("data", []) or []:
+        normalized = _normalize_ajwa2(raw)
+        if normalized:
+            items.append(normalized)
+    return items
+
+
+def _detect_tg_type(text: str) -> tuple[str, str, str] | None:
     t = text or ""
-    for key, (label, cat) in _TYPE_RULES:
+    for key, (label, cat) in _TG_TYPE_RULES:
         if key in t:
-            # Avoid misclassifying rallies/motorcades as drones.
             if key in ("مسيرة", "درون") and any(m in t for m in _NON_DRONE_MARKERS):
                 continue
             return key, label, cat
-    return "event", "حدث ميداني", "ميداني"
+    return None
 
 
 def _first_line(text: str, limit: int = 140) -> str:
@@ -69,9 +147,13 @@ def _first_line(text: str, limit: int = 140) -> str:
     return "بلاغ ميداني"
 
 
-def _normalize(item) -> dict:
+def _normalize_tg(item) -> dict | None:
     text = (item.summary or item.title or "").strip()
-    code, label, category = _detect_type(text)
+    detected = _detect_tg_type(text)
+    # Skip generic/unclassified posts from strikes feed.
+    if detected is None:
+        return None
+    code, label, category = detected
     title = _first_line(item.title or text, 140)
     desc = text if text != title else ""
     created = item.published_at.isoformat() if item.published_at else ""
@@ -92,14 +174,50 @@ def _normalize(item) -> dict:
     }
 
 
-def _fetch_remote() -> list[dict]:
-    result = fetch_telegram_channel(SOURCE_URL)
+def _fetch_redlinkleb() -> list[dict]:
+    result = fetch_telegram_channel(REDLINKLEB_URL)
     if not result.ok:
         raise RuntimeError(result.error or "تعذر جلب قناة الغارات")
-    items = [_normalize(it) for it in result.items]
-    # newest first (parser already does, but keep safe)
-    items.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    items: list[dict] = []
+    for it in result.items:
+        normalized = _normalize_tg(it)
+        if normalized:
+            items.append(normalized)
     return items
+
+
+def _fetch_remote() -> list[dict]:
+    items: list[dict] = []
+    errors: list[str] = []
+
+    try:
+        items.extend(_fetch_ajwa2())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ajwa2 strikes fetch failed: %s", exc)
+        errors.append("ajwa2")
+
+    try:
+        items.extend(_fetch_redlinkleb())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("redlinkleb strikes fetch failed: %s", exc)
+        errors.append("redlinkleb")
+
+    if not items and errors:
+        raise RuntimeError("strike sources failed: " + ",".join(errors))
+
+    # Deduplicate by id/url.
+    seen: set[str] = set()
+    deduped: list[dict] = []
+    for item in items:
+        key = str(item.get("id") or "")
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        deduped.append(item)
+
+    deduped.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return deduped
 
 
 def fetch_reports() -> tuple[list[dict], float]:
