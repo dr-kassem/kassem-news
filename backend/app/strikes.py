@@ -201,8 +201,10 @@ def _normalize_tg(item) -> dict | None:
     if detected is None:
         return None
     code, label, category = detected
-    title = _extract_place(item.title or text, 140)
-    desc = _EMOJI_RE.sub(" ", text)
+    # Use full text so we can find place hashtags on later lines.
+    full_text = (item.summary or item.title or "").strip()
+    title = _extract_place(full_text, 140)
+    desc = _EMOJI_RE.sub(" ", full_text)
     desc = re.sub(r"\s+", " ", desc).strip()
     if desc == title:
         desc = ""
