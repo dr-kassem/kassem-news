@@ -17,8 +17,8 @@ SOURCE_URL = "https://t.me/s/redlinkleb"
 CACHE_TTL_SECONDS = 60
 
 _TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
-    ("مسير", ("درون/مسيرة", "طيران")),
     ("درون", ("درون/مسيرة", "طيران")),
+    ("مسيرة", ("درون/مسيرة", "طيران")),
     ("طيران", ("طيران حربي", "طيران")),
     ("مروحي", ("طيران مروحي", "طيران")),
     ("غارة", ("غارة جوية", "اعتداء")),
@@ -30,6 +30,8 @@ _TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
     ("توغل", ("توغل", "ميداني")),
     ("تسلل", ("تسلل", "ميداني")),
 ]
+
+_NON_DRONE_MARKERS = ("دراجات", "نارية", "سيارات", "تضامنية", "احتجاج", "مسير شعبي")
 
 _cache: dict[str, Any] = {"at": 0.0, "items": []}
 
@@ -52,6 +54,9 @@ def _detect_type(text: str) -> tuple[str, str, str]:
     t = text or ""
     for key, (label, cat) in _TYPE_RULES:
         if key in t:
+            # Avoid misclassifying rallies/motorcades as drones.
+            if key in ("مسيرة", "درون") and any(m in t for m in _NON_DRONE_MARKERS):
+                continue
             return key, label, cat
     return "event", "حدث ميداني", "ميداني"
 
