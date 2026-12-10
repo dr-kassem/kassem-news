@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   AIChatResponse,
   AIEnrichResponse,
   AIMessage,
@@ -9,7 +9,6 @@ import type {
   Category,
   ClassificationFlags,
   DashboardStats,
-  DuplicateItem,
   EventItem,
   IngestionError,
   IngestionRun,
