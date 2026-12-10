@@ -14,6 +14,7 @@ const WELCOME =
   "مرحباً بك في قاسم نيوز. اسألني عن آخر الأخبار أو اطلب تلخيصاً أو توضيحاً، وسأجيبك اعتماداً على تغطية الموقع.";
 
 type Availability = "unknown" | "ready" | "off";
+const MAINTENANCE = true;
 
 export default function AssistantWidget() {
   const [open, setOpen] = useState(false);
@@ -41,6 +42,10 @@ export default function AssistantWidget() {
 
   useEffect(() => {
     if (open && availability === "unknown") {
+      if (MAINTENANCE) {
+        setAvailability("off");
+        return;
+      }
       assistant
         .status()
         .then((status) => setAvailability(status.configured ? "ready" : "off"))
@@ -86,7 +91,7 @@ export default function AssistantWidget() {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z" />
           <path strokeLinecap="round" strokeLinejoin="round" d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" />
         </svg>
-        مساعد الذكاء
+        مساعد الذكاء (صيانة)
       </button>
 
       {open && (
@@ -104,7 +109,7 @@ export default function AssistantWidget() {
               </span>
               <div>
                 <p className="text-sm font-bold leading-tight">مساعد قاسم نيوز</p>
-                <p className="text-[11px] text-ink-muted">مدعوم بالذكاء الاصطناعي</p>
+                <p className="text-[11px] text-amber-400">تحت الصيانة حالياً</p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -188,7 +193,7 @@ export default function AssistantWidget() {
           <div className="border-t border-edge bg-card p-3">
             {availability === "off" ? (
               <p className="text-xs leading-relaxed text-ink-muted">
-                مساعد الذكاء الاصطناعي غير متاح حالياً. يمكنك متابعة آخر الأخبار من الصفحة الرئيسية.
+                مساعد الذكاء الاصطناعي تحت الصيانة حالياً. جرّب لاحقاً.
               </p>
             ) : (
               <div className="flex items-end gap-2">
