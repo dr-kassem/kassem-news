@@ -9,7 +9,7 @@ import logging
 import time
 from typing import Any
 
-from app.ingestion.telegram import fetch_telegram
+from app.ingestion.telegram import fetch_telegram_channel
 
 logger = logging.getLogger("kassem.strikes")
 
@@ -93,11 +93,11 @@ def _normalize(item) -> dict:
 
 
 def _fetch_remote() -> list[dict]:
-    result = fetch_telegram(SOURCE_URL)
+    result = fetch_telegram_channel(SOURCE_URL)
     if not result.ok:
         raise RuntimeError(result.error or "تعذر جلب قناة الغارات")
     items = [_normalize(it) for it in result.items]
-    # newest first (fetch_telegram already does, but keep safe)
+    # newest first (parser already does, but keep safe)
     items.sort(key=lambda r: r.get("created_at") or "", reverse=True)
     return items
 
