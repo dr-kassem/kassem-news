@@ -54,6 +54,22 @@ export default function AdminSourcesPage() {
     }
   }
 
+  async function remove(source: Source) {
+    if (!confirm(`حذف المصدر "${source.name_ar}"؟`)) return;
+    setBusy(source.id);
+    setMsg("");
+    setError("");
+    try {
+      await admin.deleteSource(source.id);
+      setSources((prev) => prev.filter((s) => s.id !== source.id));
+      setMsg(`تم حذف المصدر «${source.name_ar}».`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر حذف المصدر");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const [form, setForm] = useState({
     name_ar: "",
     name_en: "",
@@ -204,6 +220,9 @@ export default function AdminSourcesPage() {
                 </button>
                 <button onClick={() => toggle(s, "requires_review")} disabled={busy === s.id} className="btn-ghost px-3 py-1.5 text-xs">
                   {s.requires_review ? "إلغاء المراجعة الإلزامية" : "فرض المراجعة"}
+                </button>
+                <button onClick={() => remove(s)} disabled={busy === s.id} className="btn-ghost px-3 py-1.5 text-xs text-red-400 border-red-900/40">
+                  حذف المصدر
                 </button>
               </div>
             </div>

@@ -561,6 +561,19 @@ def test_source(source_id: int, db: Session = Depends(get_db), _: User = Depends
     return SourceTestResult(ok=False, message=result.error)
 
 
+@router.delete("/sources/{source_id}", status_code=204)
+def delete_source(source_id: int, db: Session = Depends(get_db), _: User = Depends(_admin)):
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="المصدر غير موجود")
+    has_articles = db.scalar(select(Article.id).where(Article.source_id == source_id).limit(1))
+    if has_articles:
+        raise HTTPException(status_code=409, detail="لا يمكن حذف مصدر مرتبط بأخبار. عطّله بدلاً من ذلك.")
+    db.delete(source)
+    db.commit()
+    return Response(status_code=204)
+
+
 # --------------------------------------------------------------------------- #
 # Categories
 # --------------------------------------------------------------------------- #

@@ -191,6 +191,8 @@ export const admin = {
     adminFetch<Source>("/api/admin/sources", { method: "POST", body: JSON.stringify(payload) }),
   testSource: (id: number) =>
     adminFetch<{ ok: boolean; message: string; entries: number }>(`/api/admin/sources/${id}/test`, { method: "POST" }),
+  deleteSource: (id: number) =>
+    adminFetch<void>(`/api/admin/sources/${id}`, { method: "DELETE" }),
   rules: () => adminFetch<Rule[]>("/api/admin/rules"),
   updateRule: (key: string, value: string) =>
     adminFetch<Rule>(`/api/admin/rules/${key}`, { method: "PUT", body: JSON.stringify({ value }) }),
