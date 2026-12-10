@@ -1,126 +1,111 @@
 """Live strike/raid feed for the «الغارات» section.
 
-Data is pulled from the ajwa2.com public API (Lebanon field reports: airstrikes,
-shelling, drones, ground events). Results are cached briefly in-process so a busy
-page never exceeds the upstream rate limit (120 req/min per IP).
+Source: Telegram public channel redlinkleb only (as requested).
+Results are cached briefly in-process.
 """
 from __future__ import annotations
 
 import logging
-import re
 import time
 from typing import Any
 
-import httpx
-
-from app.config import settings
+from app.ingestion.telegram import fetch_telegram
 
 logger = logging.getLogger("kassem.strikes")
 
-AJWA2_REPORTS_URL = "https://ajwa2.com/api/v1/reports"
+SOURCE_URL = "https://t.me/s/redlinkleb"
 CACHE_TTL_SECONDS = 60
 
-# ajwa2 `type` code -> (Arabic label, category bucket)
-_TYPE_CATALOG: dict[str, tuple[str, str]] = {
-    "uav": ("مسيّرة استطلاع", "طيران"),
-    "drone": ("درون", "طيران"),
-    "fighter": ("طيران حربي", "طيران"),
-    "helicopter": ("طيران مروحي", "طيران"),
-    "tank": ("دبابة ميركافا", "ميداني"),
-    "raid_fighter": ("غارة جوية حربية", "اعتداء"),
-    "raid_drone": ("غارة - مسيّرة", "اعتداء"),
-    "raid_helicopter": ("غارة - مروحي", "اعتداء"),
-    "tank_shelling": ("قصف دبابة ميركافا", "اعتداء"),
-    "bomb_drone": ("قنبلة مسيّرة", "اعتداء"),
-    "bomb_quad": ("قنبلة من درون", "اعتداء"),
-    "artillery": ("قصف مدفعي", "اعتداء"),
-    "sweeping": ("تمشيط بالأسلحة", "اعتداء"),
-    "explosion": ("تفجير", "اعتداء"),
-    "infiltration": ("تسلل مشاة", "اعتداء"),
-    "infantry": ("تسلل مدرّع", "اعتداء"),
-    "flares": ("قنابل مضيئة", "اعتداء"),
-    "shelling": ("قصف عام", "اعتداء"),
-}
-
-# Natural phenomena reported by ajwa2, out of scope for a strikes section.
-_EXCLUDED_TYPES = {"lightning", "earthquake"}
-
-# Upstream descriptions may carry an inline "(المصدر: ...)" note; the feed is
-# presented under the platform's own attribution, so drop it.
-_SOURCE_RE = re.compile(r"\s*[\(\[]المصدر:[^\)\]]*[\)\]]\s*")
+_TYPE_RULES: list[tuple[str, tuple[str, str]]] = [
+    ("مسير", ("درون/مسيرة", "طيران")),
+    ("درون", ("درون/مسيرة", "طيران")),
+    ("طيران", ("طيران حربي", "طيران")),
+    ("مروحي", ("طيران مروحي", "طيران")),
+    ("غارة", ("غارة جوية", "اعتداء")),
+    ("قصف مدفعي", ("قصف مدفعي", "اعتداء")),
+    ("قصف", ("قصف", "اعتداء")),
+    ("اطلاق نار", ("إطلاق نار", "اعتداء")),
+    ("إطلاق نار", ("إطلاق نار", "اعتداء")),
+    ("تفجير", ("تفجير", "اعتداء")),
+    ("توغل", ("توغل", "ميداني")),
+    ("تسلل", ("تسلل", "ميداني")),
+]
 
 _cache: dict[str, Any] = {"at": 0.0, "items": []}
 
 
 def type_label(code: str) -> str:
-    return _TYPE_CATALOG.get(code, ("حدث ميداني", "ميداني"))[0]
+    for key, (label, _cat) in _TYPE_RULES:
+        if key == code:
+            return label
+    return "حدث ميداني"
 
 
 def type_category(code: str) -> str:
-    return _TYPE_CATALOG.get(code, ("حدث ميداني", "ميداني"))[1]
+    for key, (_label, cat) in _TYPE_RULES:
+        if key == code:
+            return cat
+    return "ميداني"
 
 
-def _clean_description(text: str) -> str:
-    if not text:
-        return ""
-    text = _SOURCE_RE.sub(" ", text)
-    return re.sub(r"\s+", " ", text).strip()
+def _detect_type(text: str) -> tuple[str, str, str]:
+    t = text or ""
+    for key, (label, cat) in _TYPE_RULES:
+        if key in t:
+            return key, label, cat
+    return "event", "حدث ميداني", "ميداني"
 
 
-def _normalize(report: dict) -> dict | None:
-    code = str(report.get("type") or "").strip()
-    if not code or code in _EXCLUDED_TYPES:
-        return None
+def _first_line(text: str, limit: int = 140) -> str:
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line:
+            return line[:limit]
+    return "بلاغ ميداني"
+
+
+def _normalize(item) -> dict:
+    text = (item.summary or item.title or "").strip()
+    code, label, category = _detect_type(text)
+    title = _first_line(item.title or text, 140)
+    desc = text if text != title else ""
+    created = item.published_at.isoformat() if item.published_at else ""
     return {
-        "id": str(report.get("id") or ""),
-        "short_code": str(report.get("short_code") or ""),
+        "id": item.url or title,
+        "short_code": "",
         "type": code,
-        "type_label": type_label(code),
-        "category": type_category(code),
-        "city_name": str(report.get("city_name") or "").strip(),
-        "description": _clean_description(report.get("description") or ""),
-        "lat": report.get("lat"),
-        "lon": report.get("lon"),
-        "created_at": str(report.get("created_at") or ""),
-        "approximate_location": bool(report.get("approximate_location", True)),
-        "location_precision_m": report.get("location_precision_m"),
-        "evidence_label": str(report.get("evidence_label") or ""),
+        "type_label": label,
+        "category": category,
+        "city_name": title,
+        "description": desc[:1000],
+        "lat": None,
+        "lon": None,
+        "created_at": created,
+        "approximate_location": True,
+        "location_precision_m": None,
+        "evidence_label": "تيليغرام — redlinkleb",
     }
 
 
 def _fetch_remote() -> list[dict]:
-    headers = {
-        "User-Agent": settings.ingestion_user_agent,
-        "Accept": "application/json",
-    }
-    with httpx.Client(timeout=15.0, headers=headers, follow_redirects=True) as client:
-        resp = client.get(AJWA2_REPORTS_URL, params={"window": "24h"})
-        resp.raise_for_status()
-        payload = resp.json()
-
-    items: list[dict] = []
-    for raw in payload.get("data", []) or []:
-        normalized = _normalize(raw)
-        if normalized:
-            items.append(normalized)
+    result = fetch_telegram(SOURCE_URL)
+    if not result.ok:
+        raise RuntimeError(result.error or "تعذر جلب قناة الغارات")
+    items = [_normalize(it) for it in result.items]
+    # newest first (fetch_telegram already does, but keep safe)
     items.sort(key=lambda r: r.get("created_at") or "", reverse=True)
     return items
 
 
 def fetch_reports() -> tuple[list[dict], float]:
-    """Return ``(reports, cached_at_epoch)``.
-
-    Served from an in-process cache for ``CACHE_TTL_SECONDS``. If the upstream
-    call fails, the last good payload (possibly empty) is returned so the page
-    degrades gracefully instead of erroring.
-    """
+    """Return ``(reports, cached_at_epoch)``."""
     now = time.time()
     if _cache["items"] and now - _cache["at"] < CACHE_TTL_SECONDS:
         return _cache["items"], _cache["at"]
     try:
         items = _fetch_remote()
     except Exception as exc:  # noqa: BLE001 - degrade gracefully on upstream errors
-        logger.warning("ajwa2 strikes fetch failed: %s", exc)
+        logger.warning("strikes fetch failed: %s", exc)
         return _cache["items"], _cache["at"]
     _cache["items"] = items
     _cache["at"] = now

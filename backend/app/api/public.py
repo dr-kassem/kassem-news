@@ -201,9 +201,7 @@ def strikes_feed(
 ):
     """رصد ميداني مباشر للغارات والقصف والمسيّرات لقسم «الغارات».
 
-    The feed is sourced from the ajwa2.com public field-report API (Lebanon) and
-    presented under the platform's own attribution. Short-lived upstream caching
-    keeps request volume well within the provider's rate limits.
+    المصدر: قناة تيليغرام redlinkleb فقط.
     """
     reports, cached_at = fetch_reports()
 
