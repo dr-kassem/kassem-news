@@ -51,13 +51,12 @@ export default function SiteHeader() {
           <div className="hidden w-full max-w-[230px] sm:block">
             <SearchBox />
           </div>
-          <a
-            href="/downloads/kassem-news.apk"
-            download="kassem-news.apk"
+          <Link
+            href="/download"
             className="hidden rounded-md border border-brand bg-brand px-3 py-2 text-xs font-bold text-brand-fg hover:opacity-90 sm:inline-flex"
           >
             حمّل التطبيق
-          </a>
+          </Link>
           <button
             type="button"
             onClick={refresh}
@@ -85,13 +84,12 @@ export default function SiteHeader() {
           <div className="min-w-0 flex-1">
             <SearchBox />
           </div>
-          <a
-            href="/downloads/kassem-news.apk"
-            download="kassem-news.apk"
+          <Link
+            href="/download"
             className="shrink-0 rounded-md border border-brand bg-brand px-3 py-2 text-xs font-bold text-brand-fg"
           >
             التطبيق
-          </a>
+          </Link>
         </div>
       </div>
 

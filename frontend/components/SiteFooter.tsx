@@ -40,13 +40,9 @@ export default function SiteFooter() {
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-muted">
             قاسم نيوز — العالم في الصورة الكاملة. تغطية إخبارية عالمية مع تركيز خاص على لبنان والشرق الأوسط.
           </p>
-          <a
-            href="/downloads/kassem-news.apk"
-            download="kassem-news.apk"
-            className="btn-primary mt-4 inline-flex px-4 py-2 text-sm"
-          >
+          <Link href="/download" className="btn-primary mt-4 inline-flex px-4 py-2 text-sm">
             تحميل تطبيق قاسم نيوز (Android)
-          </a>
+          </Link>
         </div>
         {COLUMNS.map((col) => (
           <div key={col.title} className="md:border-l md:border-edge md:pl-6">
