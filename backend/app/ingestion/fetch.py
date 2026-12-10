@@ -23,6 +23,7 @@ class FetchedItem:
     summary: str = ""
     author: str = ""
     image_url: str | None = None
+    video_url: str | None = None
     published_at: datetime | None = None
     tags: list[str] = field(default_factory=list)
 

@@ -68,6 +68,26 @@ def _extract_image(node) -> str | None:
         match = _BG_IMAGE_RE.search(style)
         if match:
             return match.group(1)
+    # Video thumbnail fallback
+    thumb = node.select_one(".tgme_widget_message_video_thumb")
+    if thumb:
+        style = thumb.get("style", "")
+        match = _BG_IMAGE_RE.search(style)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _extract_video(node) -> str | None:
+    video = node.select_one("video")
+    if video and video.get("src"):
+        return video["src"]
+    source = node.select_one("video source")
+    if source and source.get("src"):
+        return source["src"]
+    # Some previews use data-src.
+    if video and video.get("data-src"):
+        return video["data-src"]
     return None
 
 
@@ -140,6 +160,7 @@ def parse_telegram_channel_html(html: str, source_url: str, max_items: int = 40)
             summary=summary,
             author=author[:300],
             image_url=_extract_image(msg),
+            video_url=_extract_video(msg),
             published_at=_parse_dt(msg),
         ))
 

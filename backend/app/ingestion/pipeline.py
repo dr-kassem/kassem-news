@@ -189,6 +189,7 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
         url=item.url,
         url_hash=u_hash,
         image_url=item.image_url,
+        video_url=item.video_url,
         author=item.author,
         status=decision.status,
         sensitivity=(
