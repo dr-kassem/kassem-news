@@ -139,9 +139,27 @@ def _detect_tg_type(text: str) -> tuple[str, str, str] | None:
     return None
 
 
-def _first_line(text: str, limit: int = 140) -> str:
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F300-\U0001FAFF"
+    "\U00002700-\U000027BF"
+    "\U00002600-\U000026FF"
+    "\U0001F1E6-\U0001F1FF"
+    "\u200d\ufe0f"
+    "]+",
+    flags=re.UNICODE,
+)
+
+
+def _clean_place(text: str, limit: int = 140) -> str:
     for line in (text or "").splitlines():
         line = line.strip()
+        if not line:
+            continue
+        # Remove leading emojis/symbols/bullets, keep the place/text.
+        line = _EMOJI_RE.sub(" ", line)
+        line = re.sub(r"^[\s\-\–\|:•·▪︎●🔴🟠🟡]+", "", line).strip()
+        line = re.sub(r"\s+", " ", line).strip()
         if line:
             return line[:limit]
     return "بلاغ ميداني"
@@ -149,13 +167,21 @@ def _first_line(text: str, limit: int = 140) -> str:
 
 def _normalize_tg(item) -> dict | None:
     text = (item.summary or item.title or "").strip()
+    if not text:
+        return None
+    # Skip daily stats posts.
+    if "احصاءات نهاية اليوم" in text or "إحصاءات نهاية اليوم" in text:
+        return None
     detected = _detect_tg_type(text)
     # Skip generic/unclassified posts from strikes feed.
     if detected is None:
         return None
     code, label, category = detected
-    title = _first_line(item.title or text, 140)
-    desc = text if text != title else ""
+    title = _clean_place(item.title or text, 140)
+    desc = _clean_place(text, 1000) if text != (item.title or "") else ""
+    # Avoid duplicating the same text as description.
+    if desc == title:
+        desc = ""
     created = item.published_at.isoformat() if item.published_at else ""
     return {
         "id": item.url or title,
