@@ -91,6 +91,12 @@ def _normalize_ajwa2(report: dict) -> dict | None:
     code = str(report.get("type") or "").strip()
     if not code or code in _EXCLUDED_TYPES:
         return None
+    desc = _clean_description(report.get("description") or "")
+    city = str(report.get("city_name") or "").strip()
+    text = f"{city} {desc}"
+    # Skip non-strike/drone false positives (e.g. motorcycle rallies).
+    if code in {"uav", "drone"} and any(m in text for m in _NON_DRONE_MARKERS):
+        return None
     # Skip generic uncategorized bucket from display.
     label = type_label(code)
     if code == "event" or label == "حدث ميداني":
@@ -101,8 +107,8 @@ def _normalize_ajwa2(report: dict) -> dict | None:
         "type": code,
         "type_label": label,
         "category": type_category(code),
-        "city_name": str(report.get("city_name") or "").strip(),
-        "description": _clean_description(report.get("description") or ""),
+        "city_name": city,
+        "description": desc,
         "lat": report.get("lat"),
         "lon": report.get("lon"),
         "created_at": str(report.get("created_at") or ""),
