@@ -151,18 +151,36 @@ _EMOJI_RE = re.compile(
 )
 
 
-def _clean_place(text: str, limit: int = 140) -> str:
-    for line in (text or "").splitlines():
+_PLACE_IGNORE = {
+    "قصف_مدفعي", "قصف", "غارة", "مسيرة", "درون", "طيران", "مروحي",
+    "اطلاق_نار", "إطلاق_نار", "تفجير", "توغل", "تسلل", "الخريطة_المباشرة",
+    "redlink", "redlinkleb",
+}
+
+
+def _extract_place(text: str, limit: int = 140) -> str:
+    raw = (text or "").strip()
+    # Prefer a hashtag place name (e.g. #الدبشة) over type hashtags.
+    tags = re.findall(r"#([\w\u0600-\u06FF_]+)", raw)
+    for tag in tags:
+        if tag not in _PLACE_IGNORE and not any(tag.startswith(x) for x in ("قصف", "غارة", "مسير")):
+            # Convert underscores to spaces for readability.
+            place = tag.replace("_", " ").strip()
+            if place:
+                return place[:limit]
+
+    for line in raw.splitlines():
         line = line.strip()
         if not line:
             continue
-        # Remove leading emojis/symbols/bullets, keep the place/text.
         line = _EMOJI_RE.sub(" ", line)
+        line = re.sub(r"https?://\S+", " ", line)
+        line = re.sub(r"#\S+", " ", line)  # remove hashtags from fallback text
         line = re.sub(r"^[\s\-\–\|:•·▪︎●🔴🟠🟡]+", "", line).strip()
         line = re.sub(r"\s+", " ", line).strip()
         if line:
             return line[:limit]
-    return "بلاغ ميداني"
+    return "موقع غير محدد"
 
 
 def _normalize_tg(item) -> dict | None:
@@ -177,8 +195,11 @@ def _normalize_tg(item) -> dict | None:
     if detected is None:
         return None
     code, label, category = detected
-    title = _clean_place(item.title or text, 140)
-    desc = _clean_place(text, 1000) if text != (item.title or "") else ""
+    title = _extract_place(item.title or text, 140)
+    desc = _EMOJI_RE.sub(" ", text)
+    desc = re.sub(r"\s+", " ", desc).strip()
+    if desc == title:
+        desc = ""
     # Avoid duplicating the same text as description.
     if desc == title:
         desc = ""
