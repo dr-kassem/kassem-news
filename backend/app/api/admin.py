@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import ai, media
@@ -566,9 +566,9 @@ def delete_source(source_id: int, db: Session = Depends(get_db), _: User = Depen
     source = db.get(Source, source_id)
     if source is None:
         raise HTTPException(status_code=404, detail="المصدر غير موجود")
-    has_articles = db.scalar(select(Article.id).where(Article.source_id == source_id).limit(1))
-    if has_articles:
-        raise HTTPException(status_code=409, detail="لا يمكن حذف مصدر مرتبط بأخبار. عطّله بدلاً من ذلك.")
+    # Detach linked rows so the source can be removed without losing articles.
+    db.execute(update(Article).where(Article.source_id == source_id).values(source_id=None))
+    db.execute(update(IngestionError).where(IngestionError.source_id == source_id).values(source_id=None))
     db.delete(source)
     db.commit()
     return Response(status_code=204)
