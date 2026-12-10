@@ -201,6 +201,37 @@ def _looks_hebrew(text: str) -> bool:
     return hebrew / len(letters) >= 0.2
 
 
+def _looks_latin(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return False
+    latin = sum(1 for c in letters if ("A" <= c <= "Z") or ("a" <= c <= "z"))
+    return latin / len(letters) >= 0.4
+
+
+def _simple_translate(text: str, source_lang: str = "en") -> str | None:
+    """Free fallback translation (best-effort). Used when AI is unavailable."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    chunk = text[:480]
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            r = client.get(
+                "https://api.mymemory.translated.net/get",
+                params={"q": chunk, "langpair": f"{source_lang}|ar"},
+            )
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        translated = ((data.get("responseData") or {}).get("translatedText") or "").strip()
+        if not translated or translated.upper() == chunk.upper():
+            return None
+        return _clean(translated)
+    except (httpx.HTTPError, httpx.TimeoutException, ValueError, KeyError):
+        return None
+
+
 def translate_and_summarize(
     title: str,
     text: str,
@@ -235,11 +266,28 @@ def translate_and_summarize(
         },
     ]
     result = _chat_json(messages)
-    if result is None:
-        return None
-    data, _model = result
-    title_ar = str(data.get("title_ar") or "").strip()
-    summary_ar = str(data.get("summary_ar") or "").strip()
+    if result is not None:
+        data, _model = result
+        title_ar = str(data.get("title_ar") or "").strip()
+        summary_ar = str(data.get("summary_ar") or "").strip()
+        if title_ar and summary_ar:
+            return {"title_ar": title_ar, "summary_ar": summary_ar}
+
+    # Fallback: simple translation when AI is unavailable/rate-limited.
+    is_hebrew = _looks_hebrew(f"{title} {body}")
+    source_lang = "he" if is_hebrew else ("en" if _looks_latin(f"{title} {body}") else "en")
+    title_ar = _simple_translate(title, source_lang) or (title if not (is_hebrew or _looks_latin(title)) else "")
+    summary_src = body or title
+    summary_ar = _simple_translate(summary_src, source_lang) or ""
+    if is_hebrew:
+        if summary_ar:
+            summary_ar = f"وسائل إعلام عبرية: {summary_ar}"
+        elif title_ar:
+            summary_ar = f"وسائل إعلام عبرية: {title_ar}"
+    if not title_ar and summary_ar:
+        title_ar = summary_ar[:120]
+    if not summary_ar and title_ar:
+        summary_ar = title_ar
     if not title_ar or not summary_ar:
         return None
     return {"title_ar": title_ar, "summary_ar": summary_ar}

@@ -87,17 +87,13 @@ def _looks_arabic(text: str) -> bool:
 def _ai_enrich(
     item: FetchedItem, source: Source | None, ai_budget: dict | None
 ) -> dict[str, str] | None:
-    if ai_budget is None or ai_budget.get("remaining", 0) <= 0:
-        return None
-    if not ai.is_configured():
-        return None
     text = f"{item.title} {item.summary or ''}"
     if _looks_arabic(text):
         return None
     enriched = ai.translate_and_summarize(
         item.title, item.summary or "", source.name_ar if source else ""
     )
-    if enriched is not None:
+    if enriched is not None and ai_budget is not None and ai_budget.get("remaining", 0) > 0:
         ai_budget["remaining"] = ai_budget.get("remaining", 1) - 1
     return enriched
 
