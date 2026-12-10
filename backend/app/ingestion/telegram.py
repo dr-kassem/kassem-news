@@ -93,6 +93,17 @@ def _extract_title(text: str) -> str:
     return ""
 
 
+def _is_useful_post(text: str) -> bool:
+    clean = norm.strip_urls(text).strip()
+    if len(clean) < 25:
+        return False
+    # Need enough words to be a real news item (not a short comment/reaction).
+    words = [w for w in re.split(r"\s+", clean) if any(ch.isalpha() for ch in w)]
+    if len(words) < 4:
+        return False
+    return True
+
+
 def parse_telegram_channel_html(html: str, source_url: str, max_items: int = 40) -> list[FetchedItem]:
     soup = BeautifulSoup(html, "html.parser")
     wraps = soup.select(".tgme_widget_message_wrap")
@@ -103,6 +114,8 @@ def parse_telegram_channel_html(html: str, source_url: str, max_items: int = 40)
             continue
         text = _extract_text(msg)
         if not text:
+            continue
+        if not _is_useful_post(text):
             continue
         title = _extract_title(text)
         if not title:
