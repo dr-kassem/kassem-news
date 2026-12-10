@@ -51,6 +51,13 @@ export default function SiteHeader() {
           <div className="hidden w-full max-w-[230px] sm:block">
             <SearchBox />
           </div>
+          <a
+            href="/downloads/kassem-news.apk"
+            download="kassem-news.apk"
+            className="hidden rounded-md border border-brand bg-brand px-3 py-2 text-xs font-bold text-brand-fg hover:opacity-90 sm:inline-flex"
+          >
+            حمّل التطبيق
+          </a>
           <button
             type="button"
             onClick={refresh}
@@ -74,7 +81,18 @@ export default function SiteHeader() {
       </div>
 
       <div className="container-page pb-3 sm:hidden">
-        <SearchBox />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox />
+          </div>
+          <a
+            href="/downloads/kassem-news.apk"
+            download="kassem-news.apk"
+            className="shrink-0 rounded-md border border-brand bg-brand px-3 py-2 text-xs font-bold text-brand-fg"
+          >
+            التطبيق
+          </a>
+        </div>
       </div>
 
       <nav id="main-nav" aria-label="التنقل الرئيسي" className="border-t border-edge bg-surface/60">
