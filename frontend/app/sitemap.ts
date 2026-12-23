@@ -1,37 +1,13 @@
 import type { MetadataRoute } from "next";
-import { api } from "@/lib/api";
 
-export const revalidate = 3600;
+export const dynamic = "force-static";
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = process.env.SITE_URL || "https://kassem.news";
-  const meta = await api.meta();
-  const recent = await api.articles({ page_size: 100 });
-
-  const staticRoutes: MetadataRoute.Sitemap = [
-    "",
-    "/breaking",
-    "/search",
-  ].map((path) => ({ url: `${base}${path}`, changeFrequency: "hourly" as const, priority: 1 }));
-
-  const categoryRoutes: MetadataRoute.Sitemap = (meta?.categories ?? []).map((c) => ({
-    url: `${base}/section/${c.slug}`,
-    changeFrequency: "hourly",
-    priority: 0.8,
-  }));
-
-  const regionRoutes: MetadataRoute.Sitemap = (meta?.regions ?? []).map((r) => ({
-    url: `${base}/region/${r.slug}`,
-    changeFrequency: "hourly",
-    priority: 0.8,
-  }));
-
-  const articleRoutes: MetadataRoute.Sitemap = (recent?.items ?? []).map((a) => ({
-    url: `${base}/article/${a.id}`,
-    lastModified: new Date(a.updated_at),
-    changeFrequency: "daily",
-    priority: 0.7,
-  }));
-
-  return [...staticRoutes, ...categoryRoutes, ...regionRoutes, ...articleRoutes];
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = process.env.SITE_URL || "https://kassem-news.onrender.com";
+  return [
+    { url: `${base}/`, changeFrequency: "hourly", priority: 1 },
+    { url: `${base}/breaking`, changeFrequency: "hourly", priority: 0.8 },
+    { url: `${base}/strikes`, changeFrequency: "hourly", priority: 0.8 },
+    { url: `${base}/download`, changeFrequency: "weekly", priority: 0.5 },
+  ];
 }

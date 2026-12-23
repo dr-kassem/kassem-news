@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import AssistantWidget from "@/components/AssistantWidget";
 import AutoRefresh from "@/components/AutoRefresh";
 import BreakingTicker from "@/components/BreakingTicker";
@@ -5,9 +8,11 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import UtilityBar from "@/components/UtilityBar";
 import { api } from "@/lib/api";
+import type { Article } from "@/lib/types";
 
-export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const breaking = (await api.breaking()) || [];
+export default function SiteLayout({ children }: { children: React.ReactNode }) {
+  const [breaking, setBreaking] = useState<Article[]>([]);
+  useEffect(() => { api.breaking().then((d) => setBreaking(d || [])); }, []);
   return (
     <>
       <AutoRefresh />

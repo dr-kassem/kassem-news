@@ -127,7 +127,7 @@ def sitemap() -> Response:
     urls = [f"{SITE_URL}/", f"{SITE_URL}/breaking"]
     for article in rows:
         lastmod = (article.updated_at or article.received_at)
-        urls.append(f"{SITE_URL}/article/{article.id}")
+        urls.append(f"{SITE_URL}/article?id={article.id}")
         _ = lastmod  # lastmod available if needed in extended sitemap
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'

@@ -20,7 +20,7 @@ export default function LiveUpdates({ events, latest }: { events: EventItem[]; l
         <ul className="mt-4 space-y-3">
           {events.slice(0, 3).map((e) => (
             <li key={e.id} className="border-r-2 border-brand pr-3">
-              <Link href={`/event/${e.id}`} className="block hover:text-brand-bright">
+              <Link href={`/event?id=${e.id}`} className="block hover:text-brand-bright">
                 <div className="mb-1 flex items-center gap-2 text-[11px] text-ink-muted">
                   {e.is_developing && <span className="badge border-brand/50 bg-brand/10 text-brand-bright">قيد التطور</span>}
                   <span>{e.article_count} تحديث</span>

@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     admin_name: str = Field(default="مدير التحرير")
 
     # --- CORS ---
-    cors_origins: str = Field(default="http://localhost:3000")
+    cors_origins: str = Field(default="http://localhost:3000,https://localhost,capacitor://localhost,http://localhost")
 
     # --- Ingestion ---
     ingestion_enabled: bool = Field(default=True)

@@ -75,7 +75,7 @@ export default function ArticleCard({
   variant?: "default" | "compact" | "horizontal" | "feature";
   index?: number;
 }) {
-  const href = `/article/${article.id}`;
+  const href = `/article?id=${article.id}`;
 
   if (variant === "compact") {
     return (

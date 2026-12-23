@@ -30,7 +30,7 @@ export default function DownloadPage() {
 
         <div className="mt-8 space-y-3 border-t border-edge pt-5 text-sm text-ink-muted">
           <p>• بعد التحميل، قد تحتاج لتفعيل تثبيت التطبيقات من مصادر غير معروفة على هاتفك.</p>
-          <p>• التطبيق يعرض موقع قاسم نيوز ويحتاج اتصالاً بالإنترنت.</p>
+          <p>• التطبيق يعمل بشكل مستقل ويحتاج اتصالاً بالإنترنت لجلب آخر الأخبار.</p>
           <p>• إذا لم يبدأ التحميل، افتح الرابط مباشرة: <a className="link-muted underline" href="/downloads/kassem-news.apk">/downloads/kassem-news.apk</a></p>
         </div>
       </div>
