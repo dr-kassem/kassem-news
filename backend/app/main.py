@@ -35,19 +35,54 @@ _HITS: dict[str, deque] = defaultdict(deque)
 _RATE_LIMITED_PREFIXES = ("/api/auth/login", "/api/assistant/chat")
 
 
+def _init_db() -> bool:
+    """Migrate + seed reference data; never raise so the API can still boot."""
+    try:
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            run_migrations(engine, db)
+            ensure_default_rules(db)
+            from app.seed import seed
+            seed(db)
+        finally:
+            db.close()
+        logger.info("database initialized")
+        return True
+    except Exception:  # noqa: BLE001
+        logger.exception("database initialization failed; will retry")
+        return False
+
+
+_retry_scheduler = None
+
+
+def _retry_db_init() -> None:
+    if _init_db():
+        shutdown_scheduler()
+        start_scheduler()
+        if _retry_scheduler is not None:
+            _retry_scheduler.shutdown(wait=False)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        run_migrations(engine, db)
-        ensure_default_rules(db)
-    finally:
-        db.close()
+    global _retry_scheduler
+    ready = _init_db()
     start_scheduler()
+    if not ready:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        _retry_scheduler = BackgroundScheduler(timezone="UTC")
+        _retry_scheduler.add_job(_retry_db_init, "interval", seconds=60,
+                                 id="db-init-retry", max_instances=1)
+        _retry_scheduler.start()
+        logger.warning("scheduler started while database unavailable; retrying every 60s")
     logger.info("application started")
     yield
     shutdown_scheduler()
+    if _retry_scheduler is not None:
+        _retry_scheduler.shutdown(wait=False)
+        _retry_scheduler = None
     logger.info("application stopped")
 
 
