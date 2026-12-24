@@ -1,23 +1,75 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 
-export default function ShareControls({ title, url }: { title: string; url: string }) {
+type Props = { title: string; url: string; summary?: string; shareUrl?: string };
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines = 4) {
+  const words = (text || "").trim().split(/\s+/).filter(Boolean);
+  let line = "";
+  let lines = 0;
+  for (let n = 0; n < words.length; n++) {
+    const test = line ? `${line} ${words[n]}` : words[n];
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, y);
+      line = words[n];
+      y += lineHeight;
+      lines++;
+      if (lines >= maxLines - 1) {
+        const rest = [line, ...words.slice(n + 1)].join(" ");
+        let last = rest;
+        while (ctx.measureText(last + "…").width > maxWidth && last.length > 5) last = last.slice(0, -2).trimEnd();
+        ctx.fillText((last !== rest ? last + "…" : last), x, y);
+        return y + lineHeight;
+      }
+    } else {
+      line = test;
+    }
+  }
+  if (line) { ctx.fillText(line, x, y); y += lineHeight; }
+  return y;
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+export default function ShareControls({ title, url, summary, shareUrl }: Props) {
   const [copied, setCopied] = useState(false);
-  const fullUrl = typeof window !== "undefined" ? new URL(url, window.location.origin).toString() : url;
-  const encoded = encodeURIComponent(fullUrl);
-  const text = encodeURIComponent(title);
+  const [makingCard, setMakingCard] = useState(false);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const isLocalApp = origin.startsWith("capacitor://") || origin.startsWith("http://localhost") || origin.startsWith("https://localhost");
+  const fullUrl = shareUrl || (isLocalApp ? "" : (typeof window !== "undefined" ? new URL(url, origin).toString() : url));
+  const message = fullUrl ? `${title}\n${fullUrl}` : title;
+  const encoded = encodeURIComponent(fullUrl || "https://github.com/dr-kassem/kassem-news");
+  const text = encodeURIComponent(message);
 
   const targets = [
-    { label: "X", href: `https://twitter.com/intent/tweet?text=${text}&url=${encoded}` },
+    { label: "X", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encoded}` },
     { label: "فيسبوك", href: `https://www.facebook.com/sharer/sharer.php?u=${encoded}` },
-    { label: "واتساب", href: `https://wa.me/?text=${text}%20${encoded}` },
-    { label: "تيليجرام", href: `https://t.me/share/url?url=${encoded}&text=${text}` },
+    { label: "واتساب", href: `https://wa.me/?text=${text}` },
+    { label: "تيليجرام", href: `https://t.me/share/url?url=${encoded}&text=${encodeURIComponent(title)}` },
   ];
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(fullUrl);
+      await navigator.clipboard.writeText(message);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -25,22 +77,131 @@ export default function ShareControls({ title, url }: { title: string; url: stri
     }
   }
 
+  async function shareCard() {
+    if (makingCard) return;
+    setMakingCard(true);
+    try {
+      const QRCode = (await import("qrcode")).default;
+      const W = 1200;
+      const H = 630;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d")!;
+
+      ctx.fillStyle = "#1c1917";
+      ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(W - 100, 0, 40, W - 100, 0, 420);
+      glow.addColorStop(0, "rgba(234,88,12,0.35)");
+      glow.addColorStop(1, "rgba(234,88,12,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#ea580c";
+      ctx.fillRect(0, 0, W, 8);
+      ctx.fillRect(0, H - 4, W, 4);
+
+      try {
+        const logo = await loadImage("/logo-source.jpg");
+        ctx.save();
+        roundRect(ctx, 64, 52, 72, 72, 10);
+        ctx.clip();
+        ctx.drawImage(logo, 64, 52, 72, 72);
+        ctx.restore();
+        ctx.strokeStyle = "#ea580c";
+        ctx.lineWidth = 2;
+        roundRect(ctx, 64, 52, 72, 72, 10);
+        ctx.stroke();
+      } catch { /* no logo */ }
+
+      ctx.direction = "rtl";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fafaf9";
+      ctx.font = "800 40px Tahoma, Arial, sans-serif";
+      ctx.fillText("قاسم نيوز", W - 72, 82);
+      ctx.fillStyle = "#ea580c";
+      ctx.font = "700 18px Tahoma, Arial, sans-serif";
+      ctx.fillText("KASSEM NEWS  •  العالم في الصورة الكاملة", W - 72, 118);
+
+      ctx.strokeStyle = "rgba(234,88,12,0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(420, 160);
+      ctx.lineTo(W - 72, 160);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fafaf9";
+      ctx.font = "800 50px Tahoma, Arial, sans-serif";
+      ctx.textAlign = "right";
+      const afterTitleY = wrapText(ctx, title, W - 72, 230, W - 440, 68, 4);
+
+      if (summary) {
+        ctx.fillStyle = "#d6d3d1";
+        ctx.font = "400 24px Tahoma, Arial, sans-serif";
+        wrapText(ctx, summary, W - 72, afterTitleY + 20, W - 440, 38, 2);
+      }
+
+      const qrTarget = fullUrl || "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk";
+      const qrData = await QRCode.toDataURL(qrTarget, {
+        margin: 1, width: 260,
+        color: { dark: "#1c1917", light: "#fafaf9" },
+        errorCorrectionLevel: "M",
+      });
+      const qrImg = await loadImage(qrData);
+      const qrX = 72;
+      const qrY = H - 320;
+      const qrSize = 240;
+      ctx.fillStyle = "#fafaf9";
+      roundRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 48, 14);
+      ctx.fill();
+      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+      ctx.fillStyle = "#44403c";
+      ctx.font = "700 16px Tahoma, Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(fullUrl ? "امسح لفتح الخبر" : "امسح لتحميل التطبيق", qrX + qrSize / 2, qrY + qrSize + 28);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#a8a29e";
+      ctx.font = "22px Tahoma, Arial, sans-serif";
+      const date = new Date().toLocaleDateString("ar-LB", { year: "numeric", month: "long", day: "numeric" });
+      ctx.fillText(date, W - 72, H - 58);
+      ctx.fillStyle = "#78716c";
+      ctx.font = "18px Tahoma, Arial, sans-serif";
+      ctx.fillText("قاسم نيوز", W - 72, H - 28);
+
+      const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("no blob");
+      const file = new File([blob], "kassem-news-share.png", { type: "image/png" });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title, text: message });
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "kassem-news-share.png";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+    } catch (err) {
+      console.error("share card failed", err);
+      try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+    } finally {
+      setMakingCard(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-ink-muted">مشاركة:</span>
       {targets.map((t) => (
-        <a
-          key={t.label}
-          href={t.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors"
-        >
+        <a key={t.label} href={t.href} target="_blank" rel="noopener noreferrer" className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors">
           {t.label}
         </a>
       ))}
       <button onClick={copy} className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors">
-        {copied ? "تم النسخ" : "نسخ الرابط"}
+        {copied ? "تم النسخ" : "نسخ النص"}
+      </button>
+      <button onClick={shareCard} disabled={makingCard} className="badge border-brand/40 bg-brand/10 text-brand-bright hover:bg-brand/20 transition-colors disabled:opacity-60">
+        {makingCard ? "جارٍ التحضير…" : "بطاقة مشاركة"}
       </button>
     </div>
   );

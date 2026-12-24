@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -92,7 +92,7 @@ export default function ArticlePage() {
                 <Reactions articleId={article.id} />
               </div>
               <div className="mt-4 border-t border-edge pt-4">
-                <ShareControls title={article.title_ar} url={`/article?id=${article.id}`} />
+                <ShareControls title={article.title_ar} url={`/article?id=${article.id}`} shareUrl={article.url} summary={article.summary_ar} />
               </div>
             </section>
             {article.related.length > 0 && (
