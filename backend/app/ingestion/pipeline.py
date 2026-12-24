@@ -86,16 +86,17 @@ def _looks_arabic(text: str) -> bool:
 
 def _ai_enrich(
     item: FetchedItem, source: Source | None, ai_budget: dict | None
-) -> dict[str, str] | None:
+) -> tuple[dict[str, str] | None, bool]:
+    """Return (enriched, needs_arabic). needs_arabic means text is non-Arabic and must be translated."""
     text = f"{item.title} {item.summary or ''}"
     if _looks_arabic(text):
-        return None
+        return None, False
     enriched = ai.translate_and_summarize(
         item.title, item.summary or "", source.name_ar if source else ""
     )
     if enriched is not None and ai_budget is not None and ai_budget.get("remaining", 0) > 0:
         ai_budget["remaining"] = ai_budget.get("remaining", 1) - 1
-    return enriched
+    return enriched, True
 
 
 def _recent_candidates(db: Session) -> list[Article]:
@@ -138,7 +139,7 @@ def _attach_event(db: Session, article: Article, candidates: list[Article],
 def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: dict,
                 candidates: list[Article], categories, regions, countries,
                 ai_budget: dict | None = None) -> tuple[str, Article | None]:
-    """Return one of: 'duplicate' | 'new'. Mutates candidates list."""
+    """Return one of: 'duplicate' | 'new' | 'skipped'. Mutates candidates list."""
     u_hash = url_hash(item.url)
     if db.scalar(select(Article.id).where(Article.url_hash == u_hash)):
         return "duplicate", None
@@ -156,7 +157,11 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
         # Skip duplicates silently (no duplicate log kept).
         return "duplicate", None
 
-    enriched = _ai_enrich(item, source, ai_budget)
+    enriched, needs_arabic = _ai_enrich(item, source, ai_budget)
+    if needs_arabic and not enriched:
+        # Skip non-Arabic items that could not be translated.
+        logger.info("skipped untranslated item", extra={"url": item.url})
+        return "skipped", None
     title_ar = strip_urls(enriched["title_ar"] if enriched else item.title)
     summary_ar = strip_urls(enriched["summary_ar"] if enriched else (item.summary or item.title))
     body_text = strip_urls(enriched["summary_ar"] if enriched else _compose_body(item, source))
@@ -256,6 +261,8 @@ def ingest_source(db: Session, source: Source, rules: dict, run: IngestionRun,
             continue
         if kind == "duplicate":
             outcome.duplicates += 1
+        elif kind == "skipped":
+            outcome.filtered += 1
         elif article is not None:
             outcome.new += 1
             if article.status == ArticleStatus.published:
