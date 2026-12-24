@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   description: "حمّل تطبيق قاسم نيوز على هاتفك الأندرويد.",
 };
 
+const APK_URL =
+  "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk";
+
 export default function DownloadPage() {
   return (
     <main className="container-page py-8 sm:py-12">
@@ -19,8 +22,9 @@ export default function DownloadPage() {
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a
-            href="/downloads/kassem-news.apk"
-            download="kassem-news.apk"
+            href={APK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="btn-primary px-5 py-3 text-sm"
           >
             تحميل التطبيق (APK)
@@ -31,7 +35,13 @@ export default function DownloadPage() {
         <div className="mt-8 space-y-3 border-t border-edge pt-5 text-sm text-ink-muted">
           <p>• بعد التحميل، قد تحتاج لتفعيل تثبيت التطبيقات من مصادر غير معروفة على هاتفك.</p>
           <p>• التطبيق يعمل بشكل مستقل ويحتاج اتصالاً بالإنترنت لجلب آخر الأخبار.</p>
-          <p>• إذا لم يبدأ التحميل، افتح الرابط مباشرة: <a className="link-muted underline" href="/downloads/kassem-news.apk">/downloads/kassem-news.apk</a></p>
+          <p>• لتثبيت التحديث: حمّل النسخة الجديدة وثبّتها فوق النسخة الحالية (لن تُحذف بياناتك).</p>
+          <p>
+            • إذا لم يبدأ التحميل، افتح الرابط مباشرة:{" "}
+            <a className="link-muted break-all underline" href={APK_URL} target="_blank" rel="noopener noreferrer">
+              {APK_URL}
+            </a>
+          </p>
         </div>
       </div>
     </main>
