@@ -1,12 +1,7 @@
-# Render Blueprint for the free onrender.com demo deployment.
-# Free Postgres is deleted after 30 days and free web services sleep when idle.
-
-databases:
-  - name: kassem-news-db
-    plan: free
-    databaseName: kassem_news
-    user: kassem
-    region: oregon
+# Render Blueprint for the free onrender.com API deployment.
+# DATABASE_URL points to a free Neon Postgres (set in Dashboard, sync: false)
+# because Render's free Postgres expires after 30 days.
+# Free web services sleep when idle.
 
 services:
   - type: web
@@ -23,9 +18,7 @@ services:
       - key: DEBUG
         value: "false"
       - key: DATABASE_URL
-        fromDatabase:
-          name: kassem-news-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
