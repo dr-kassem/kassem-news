@@ -21,6 +21,7 @@
 } from "./types";
 
 export const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export function getApiBase() { return PUBLIC_API; }
 const SERVER_API = process.env.API_URL || PUBLIC_API;
 
 async function serverGet<T>(path: string, revalidate = 60, timeoutMs = 20_000): Promise<T | null> {

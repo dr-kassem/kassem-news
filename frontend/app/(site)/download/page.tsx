@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
+import NotificationSettings from "@/components/NotificationSettings";
 
 export const metadata: Metadata = {
   title: "تحميل التطبيق",
@@ -43,6 +44,10 @@ export default function DownloadPage() {
             </a>
           </p>
         </div>
+      </div>
+
+      <div className="mx-auto mt-6 max-w-2xl">
+        <NotificationSettings />
       </div>
     </main>
   );
