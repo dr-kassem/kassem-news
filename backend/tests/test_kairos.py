@@ -1,4 +1,4 @@
-"""Tests for the kairosAI automatic analyst (analysis with declared stance)."""
+"""Tests for the kairosAI automatic analyst (analysis without identity/stance boilerplate)."""
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -44,8 +44,10 @@ def test_generate_kairos_analysis(db, seed_data):
     assert analysis.status == ArticleStatus.published
     assert analysis.title_ar.startswith("تحليل كاييروس")
     assert "إرهاب" not in analysis.body_ar  # banned terms never appear
-    assert analysis.body_ar.count("كاييروس") > 0
-    assert "الانحياز المُعلن إلى محور المقاومة" in analysis.body_ar  # declared stance disclosed
+    assert "كاييروس" not in analysis.body_ar  # no identity boilerplate inside the body
+    assert "الإفصاح عن الموقف" not in analysis.body_ar
+    assert "رأي منصب" not in analysis.body_ar
+    assert "محور المقاومة" in analysis.body_ar  # viewpoint stays in the analysis
     assert "يمتد من جنوب لبنان إلى اليمن" not in analysis.body_ar  # old clause is gone
     assert "أنصار الله" in analysis.body_ar  # Yemen resistance named explicitly
     assert "المقاومة العراقية" in analysis.body_ar  # Iraq resistance named explicitly

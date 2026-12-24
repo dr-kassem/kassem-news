@@ -92,19 +92,6 @@ def _drop_banned_bullets(parts: list[str]) -> list[str]:
     return filtered
 
 
-def _stance_block() -> str:
-    return (
-        "■ الإفصاح عن الموقف: كاييروس إيه آي هو المحلل الآلي لمنصة قاسم نيوز. "
-        "يقدّم قراءته من منظوره التحليلي المعلن، وينظر إلى تطورات المنطقة من "
-        "زاويته الخاصة دائماً. ما يرد في هذا التحليل هو رأي "
-        "ونظرة تحليلية، وليس خبراً مجرّداً من الرأي."
-    )
-
-
-def _without_stance(body: str) -> str:
-    return (body or "").replace(_stance_block(), "").strip()
-
-
 def _similarity(left: str, right: str) -> float:
     a = normalize_arabic(left or "")
     b = normalize_arabic(right or "")
@@ -127,7 +114,7 @@ def _compose_analysis(
     top_region = region_counts[0][0] if region_counts else "الساحات"
     top_category = category_counts[0][0] if category_counts else "التطورات"
     parts.append(
-        f"ملخص كاييروس: التطورات الدائرة الآن حول محور المقاومة ليست أحداثاً عابرة، "
+        f"ملخص التطورات: التطورات الدائرة الآن حول محور المقاومة ليست أحداثاً عابرة، "
         f"بل ملامح مرحلة استنزاف يتقاطع فيها المشهد (أبرزها {top_region}) مع ساحات "
         "اليمن (أنصار الله) والعراق وإيران في تتابعٍ يعيد تشكيل خيوط الردع الإقليمي. "
         f"على مدى {date_label} رصد التوريد {len(latest)} منشوراً و{len(events)} حدثاً "
@@ -154,7 +141,7 @@ def _compose_analysis(
         for cat, count in category_counts:
             parts.append(f"   • {cat}: {count}")
 
-    parts.append("◼ قراءة كاييروس التحليلية:")
+    parts.append("◼ القراءة التحليلية:")
     parts.append(
         "العدو يجري البحث عن وصفة استقرار تفاوضي تُحمّل محور المقاومة أثمان الصمود، "
         "بينما تمضي الساحات في معادلة ردع تحمي الأرض: المقاومة اللبنانية في الجنوب "
@@ -197,27 +184,16 @@ def _compose_analysis(
             "في تحديد مسار الأحداث."
         ),
     ]
-    parts.append("◼ توقعات الفترة القادمة (تحليلية لا وقائع):")
+    parts.append("◼ توقعات الفترة القادمة:")
     parts.append(variants[seed % len(variants)])
     parts.append(variants[(seed + 1) % len(variants)])
     parts.append(variants[(seed + 2) % len(variants)])
     parts.append(
         f"   • إشارة كمية: رصد التوريد {n_breaking} عنواناً عاجلاً و{n_events} حدثاً "
-        "مجمّعاً في هذه الفترة؛ التوقعات أعلاه تُقرأ على ضوء هذا الحجم، وليست وقائع مؤكدة."
-    )
-    parts.append(
-        "   • هذه توقعات احتمالية ضمن قراءة تحليلية، وليست وقائع مؤكدة ولا أخباراً."
+        "مجمّعاً في هذه الفترة."
     )
 
     parts = _drop_banned_bullets(parts)
-
-    parts.append(
-        "ختاماً: تحليل كاييروس رأي منصبٌ بالانحياز المُعلن إلى محور المقاومة: "
-        "المقاومة اللبنانية، وأنصار الله في اليمن، والمقاومة الإيرانية، "
-        "والمقاومة العراقية، وليس بديلاً عن الخبر الموثّق الذي تورده المنصة "
-        "عن مصادرها."
-    )
-    parts.append(_stance_block())
 
     body = "\n\n".join(parts)
     # Safety net: nothing in the analysis may carry a banned word.
@@ -337,7 +313,7 @@ def generate_kairos_analysis(db: Session) -> Article | None:
         if result is not None:
             candidate = result[0].strip()
             if candidate and not _contains_banned(candidate):
-                body = candidate + "\n\n" + _stance_block()
+                body = candidate
             else:
                 logger.warning("kairos AI output rejected (banned words); using template")
 

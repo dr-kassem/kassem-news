@@ -692,7 +692,7 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
 
 
 # --------------------------------------------------------------------------- #
-# kairosAI (تحليل آلي بموقف معلن)
+# kairosAI (تحليل آلي دوري)
 # --------------------------------------------------------------------------- #
 @router.post("/kairos/generate", response_model=ArticleListItem)
 def kairos_generate(db: Session = Depends(get_db), _: User = Depends(_editor)):
