@@ -23,16 +23,22 @@
 export const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const SERVER_API = process.env.API_URL || PUBLIC_API;
 
-async function serverGet<T>(path: string, revalidate = 60): Promise<T | null> {
+async function serverGet<T>(path: string, revalidate = 60, timeoutMs = 20_000): Promise<T | null> {
+  const isBrowser = typeof window !== "undefined";
+  const controller = isBrowser ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const isBrowser = typeof window !== "undefined";
     const base = isBrowser ? PUBLIC_API : SERVER_API;
-    const init: RequestInit = isBrowser ? { cache: "no-store" } : ({ next: { revalidate } } as RequestInit);
+    const init: RequestInit = isBrowser
+      ? { cache: "no-store", signal: controller?.signal }
+      : ({ next: { revalidate } } as RequestInit);
     const res = await fetch(`${base}${path}`, init);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -48,6 +54,7 @@ export function buildQuery(params: Record<string, string | number | boolean | un
 }
 
 export const api = {
+  health: () => serverGet<{ status: string }>("/api/health", 0, 60_000),
   meta: () => serverGet<Meta>("/api/meta", 300),
   regions: () => serverGet<Region[]>("/api/regions", 600),
   categories: () => serverGet<Meta["categories"]>("/api/categories", 600),

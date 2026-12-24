@@ -31,9 +31,9 @@ services:
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "720"
       - key: CORS_ORIGINS
-        value: https://kassem-news.onrender.com
+        value: https://localhost,capacitor://localhost,http://localhost
       - key: SITE_URL
-        value: https://kassem-news.onrender.com
+        value: https://kassem-news-api.onrender.com
       - key: INGESTION_ENABLED
         value: "true"
       - key: INGESTION_INTERVAL_MINUTES
@@ -57,22 +57,4 @@ services:
       - key: AI_INGEST_MAX_PER_RUN
         value: "20"
       - key: AI_SITE_URL
-        value: https://kassem-news.onrender.com
-
-  - type: web
-    name: kassem-news
-    runtime: docker
-    plan: free
-    region: oregon
-    dockerfilePath: ./frontend/Dockerfile
-    dockerContext: ./frontend
-    healthCheckPath: /
-    envVars:
-      - key: NEXT_PUBLIC_API_URL
         value: https://kassem-news-api.onrender.com
-      - key: API_URL
-        value: https://kassem-news-api.onrender.com
-      - key: SITE_URL
-        value: https://kassem-news.onrender.com
-      - key: NEXT_TELEMETRY_DISABLED
-        value: "1"

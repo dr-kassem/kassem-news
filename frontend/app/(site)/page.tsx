@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import EmptyState from "@/components/EmptyState";
 import LeadStory from "@/components/LeadStory";
@@ -25,20 +25,57 @@ export default function HomePage() {
   const [mostRead, setMostRead] = useState<Article[] | null>(null);
   const [kairos, setKairos] = useState<Article[] | null>(null);
   const [ready, setReady] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    Promise.all([
-      api.lead(), api.articles({ page_size: 12 }), api.articles({ region: "middle-east", page_size: 6 }),
-      api.articles({ region: "lebanon", page_size: 6 }), api.articles({ category: "world", page_size: 6 }),
-      api.articles({ category: "politics", page_size: 3 }), api.articles({ category: "economy", page_size: 3 }),
-      api.articles({ category: "technology", page_size: 3 }), api.events(), api.mostRead(), api.kairos(4),
-    ]).then(([l, la, me, lb, w, po, ec, te, ev, mr, k]) => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) { setOffline(false); setSlow(false); }
+    const slowTimer = setTimeout(() => setSlow(true), 8000);
+    try {
+      const health = await api.health();
+      if (!health) { if (!silent) setOffline(true); return; }
+      const [l, la, me, lb, w, po, ec, te, ev, mr, k] = await Promise.all([
+        api.lead(), api.articles({ page_size: 12 }), api.articles({ region: "middle-east", page_size: 6 }),
+        api.articles({ region: "lebanon", page_size: 6 }), api.articles({ category: "world", page_size: 6 }),
+        api.articles({ category: "politics", page_size: 3 }), api.articles({ category: "economy", page_size: 3 }),
+        api.articles({ category: "technology", page_size: 3 }), api.events(), api.mostRead(), api.kairos(4),
+      ]);
       setLead(l); setLatest(la); setMiddleEast(me); setLebanon(lb); setWorld(w);
-      setPolitics(po); setEconomy(ec); setTech(te); setEvents(ev); setMostRead(mr); setKairos(k); setReady(true);
-    });
+      setPolitics(po); setEconomy(ec); setTech(te); setEvents(ev); setMostRead(mr); setKairos(k);
+      setOffline(false);
+    } finally {
+      clearTimeout(slowTimer);
+      setSlow(false);
+      setReady(true);
+    }
   }, []);
 
-  if (!ready) return <div className="py-16 text-center text-sm text-ink-muted">جارٍ التحميل…</div>;
+  useEffect(() => { load(); }, [load, attempt]);
+  useEffect(() => {
+    const onRefresh = () => load(true);
+    window.addEventListener("kassem:refresh", onRefresh);
+    return () => window.removeEventListener("kassem:refresh", onRefresh);
+  }, [load]);
+
+  if (!ready) return (
+    <div className="py-16 text-center text-sm text-ink-muted">
+      <p>جارٍ التحميل…</p>
+      {slow && <p className="mt-3 text-xs">قد يستغرق استيقاظ خادم الأخبار دقيقةً واحدة.</p>}
+    </div>
+  );
+  if (offline) return (
+    <div className="mx-auto max-w-md card p-6 text-center">
+      <p className="kicker">تعذّر الاتصال</p>
+      <h1 className="mt-2 font-display text-xl font-extrabold">خادم الأخبار غير متاح حالياً</h1>
+      <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+        قد يكون خادم Render المجاني في طور الاستيقاظ. تحقق من اتصال الإنترنت ثم أعد المحاولة بعد لحظات.
+      </p>
+      <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn-primary mt-5 px-5 py-2.5 text-sm">
+        إعادة المحاولة
+      </button>
+    </div>
+  );
   const latestItems = latest?.items ?? [];
   if (!lead && latestItems.length === 0) return <EmptyState />;
   const leadStory = lead ?? latestItems[0];
