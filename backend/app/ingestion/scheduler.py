@@ -1,4 +1,4 @@
-"""Background scheduler for periodic ingestion (APScheduler).
+﻿"""Background scheduler for periodic ingestion (APScheduler).
 
 For a single-process deployment (development, small production) an in-process
 scheduler is sufficient. In a multi-worker production deployment this is meant
@@ -49,6 +49,15 @@ def _kairos_tick() -> None:
         db.close()
 
 
+def _strikes_tick() -> None:
+    try:
+        from app.strikes import fetch_reports
+
+        fetch_reports()
+    except Exception:  # noqa: BLE001
+        logger.exception("scheduled strikes poll failed")
+
+
 def start_scheduler() -> BackgroundScheduler | None:
     global _scheduler
     if not settings.ingestion_enabled:
@@ -68,6 +77,16 @@ def start_scheduler() -> BackgroundScheduler | None:
         # Run once shortly after startup, then every interval, so a restart
         # never delays the first automatic collection.
         next_run_time=datetime.now(timezone.utc) + timedelta(seconds=15),
+    )
+    _scheduler.add_job(
+        _strikes_tick,
+        "interval",
+        minutes=1,
+        id="kassem-strikes-poll",
+        max_instances=1,
+        coalesce=True,
+        replace_existing=True,
+        next_run_time=datetime.now(timezone.utc) + timedelta(seconds=30),
     )
     if settings.kairos_enabled:
         # Fire on the 5-hour window boundaries (00,05,10,15,20 UTC) so the label
