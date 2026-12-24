@@ -127,6 +127,15 @@ class Settings(BaseSettings):
         )
     )
 
+    # --- Web Push (VAPID) ---
+    vapid_public_key: str = Field(default="")
+    vapid_private_key: str = Field(default="")  # PEM or base64url private key
+    vapid_subject: str = Field(default="mailto:admin@kassem.news")
+
+    @property
+    def push_configured(self) -> bool:
+        return bool(self.vapid_public_key.strip() and self.vapid_private_key.strip())
+
 
 @lru_cache
 def get_settings() -> Settings:

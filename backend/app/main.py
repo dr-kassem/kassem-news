@@ -16,6 +16,7 @@ from app import media
 from app.api import admin as admin_api
 from app.api import auth as auth_api
 from app.api import public as public_api
+from app.api import push as push_api
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.ingestion.scheduler import shutdown_scheduler, start_scheduler
@@ -126,6 +127,7 @@ async def unhandled_exception(request: Request, exc: Exception):
 app.include_router(public_api.router)
 app.include_router(auth_api.router)
 app.include_router(admin_api.router)
+app.include_router(push_api.router)
 
 # Served media (uploaded news videos). ``StaticFiles`` honours HTTP Range
 # requests, which browsers rely on to seek within a video.

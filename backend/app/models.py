@@ -326,6 +326,20 @@ class IngestionError(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True, index=True)
+    p256dh: Mapped[str] = mapped_column(String(500), default="")
+    auth: Mapped[str] = mapped_column(String(200), default="")
+    # JSON: {"breaking":true,"strikes":true,"regions":["lebanon"],"strike_kinds":["drone","airstrike"]}
+    prefs_json: Mapped[str] = mapped_column(Text, default="{}")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class NewsletterSubscriber(Base):
     __tablename__ = "newsletter_subscribers"
 

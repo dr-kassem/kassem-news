@@ -275,6 +275,69 @@ def _fetch_remote() -> list[dict]:
     return deduped
 
 
+_SEEN_STRIKE_IDS: set[str] = set()
+_STRIKES_INITIALIZED = False
+
+
+def _strike_kind_for_push(item: dict) -> str:
+    t = (item.get("type") or "").lower()
+    cat = (item.get("category") or "")
+    if t in ("raid_fighter", "raid_drone", "raid_helicopter", "bomb_drone", "bomb_quad"):
+        return "airstrike" if "drone" not in t and "quad" not in t else "drone"
+    if t in ("drone", "uav", "rc_plane"):
+        return "drone"
+    if t in ("artillery", "tank_shelling", "grad_rockets"):
+        return "artillery"
+    if cat == "اعتداء":
+        return "airstrike"
+    if cat == "طيران":
+        return "drone"
+    return "shelling"
+
+
+def _notify_new_strikes(items: list[dict]) -> None:
+    global _STRIKES_INITIALIZED
+    ids = {str(x.get("id") or "") for x in items if x.get("id")}
+    if not _STRIKES_INITIALIZED:
+        _SEEN_STRIKE_IDS.update(ids)
+        _STRIKES_INITIALIZED = True
+        return
+    new_items = [x for x in items if str(x.get("id") or "") and str(x.get("id")) not in _SEEN_STRIKE_IDS]
+    _SEEN_STRIKE_IDS.update(ids)
+    # cap memory
+    if len(_SEEN_STRIKE_IDS) > 2000:
+        _SEEN_STRIKE_IDS.difference_update(list(_SEEN_STRIKE_IDS)[:1000])
+    if not new_items:
+        return
+    try:
+        from app.database import SessionLocal
+        from app.push import broadcast
+
+        db = SessionLocal()
+        try:
+            # notify up to latest 3 to avoid spam bursts
+            for item in new_items[:3]:
+                kind = _strike_kind_for_push(item)
+                place = item.get("city_name") or "منطقة"
+                label = item.get("type_label") or "استهداف"
+                broadcast(
+                    db,
+                    "strike",
+                    {
+                        "title": "تنبيه غارة/استهداف — قاسم نيوز",
+                        "body": f"{label}: {place}"[:180],
+                        "url": "/strikes",
+                        "tag": f"strike-{item.get('id')}",
+                        "renotify": True,
+                    },
+                    strike_kind=kind,
+                )
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.warning("strike push notify failed: %s", exc)
+
+
 def fetch_reports() -> tuple[list[dict], float]:
     """Return ``(reports, cached_at_epoch)``."""
     now = time.time()
@@ -287,4 +350,5 @@ def fetch_reports() -> tuple[list[dict], float]:
         return _cache["items"], _cache["at"]
     _cache["items"] = items
     _cache["at"] = now
+    _notify_new_strikes(items)
     return items, now

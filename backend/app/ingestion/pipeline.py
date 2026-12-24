@@ -217,6 +217,25 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
     db.add(PublicationLog(article_id=article.id, action=PublishAction.created, note=note))
     if decision.status == ArticleStatus.published:
         db.add(PublicationLog(article_id=article.id, action=PublishAction.published, note="نشر تلقائي"))
+        db.flush()
+        if article.is_breaking:
+            try:
+                from app.push import broadcast
+
+                broadcast(
+                    db,
+                    "breaking",
+                    {
+                        "title": "عاجل — قاسم نيوز",
+                        "body": article.title_ar[:180],
+                        "url": f"/article?id={article.id}",
+                        "tag": f"breaking-{article.id}",
+                        "renotify": True,
+                    },
+                    region=region_slug,
+                )
+            except Exception:
+                logger.warning("push broadcast failed for breaking article_id=%s", article.id)
 
     candidates.append(article)
     return "new", article
