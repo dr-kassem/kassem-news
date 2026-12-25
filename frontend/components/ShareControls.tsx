@@ -81,7 +81,8 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
     if (makingCard) return;
     setMakingCard(true);
     try {
-      const QRCode = (await import("qrcode")).default;
+      const QRMod: any = await import("qrcode");
+      const QRCode = QRMod?.default?.toDataURL ? QRMod.default : QRMod;
       const W = 1200;
       const H = 630;
       const canvas = document.createElement("canvas");
@@ -141,23 +142,27 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       }
 
       const qrTarget = fullUrl || "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk";
-      const qrData = await QRCode.toDataURL(qrTarget, {
-        margin: 1, width: 260,
-        color: { dark: "#1c1917", light: "#fafaf9" },
-        errorCorrectionLevel: "M",
-      });
-      const qrImg = await loadImage(qrData);
-      const qrX = 72;
-      const qrY = H - 320;
-      const qrSize = 240;
-      ctx.fillStyle = "#fafaf9";
-      roundRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 48, 14);
-      ctx.fill();
-      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-      ctx.fillStyle = "#44403c";
-      ctx.font = "700 16px Tahoma, Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(fullUrl ? "امسح لفتح الخبر" : "امسح لتحميل التطبيق", qrX + qrSize / 2, qrY + qrSize + 28);
+      try {
+        const qrData = await QRCode.toDataURL(qrTarget, {
+          margin: 1, width: 260,
+          color: { dark: "#1c1917", light: "#fafaf9" },
+          errorCorrectionLevel: "M",
+        });
+        const qrImg = await loadImage(qrData);
+        const qrX = 72;
+        const qrY = H - 320;
+        const qrSize = 240;
+        ctx.fillStyle = "#fafaf9";
+        roundRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 48, 14);
+        ctx.fill();
+        ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+        ctx.fillStyle = "#44403c";
+        ctx.font = "700 16px Tahoma, Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(fullUrl ? "امسح لفتح الخبر" : "امسح لتحميل التطبيق", qrX + qrSize / 2, qrY + qrSize + 28);
+      } catch (qrErr) {
+        console.warn("QR generation failed", qrErr);
+      }
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#a8a29e";
