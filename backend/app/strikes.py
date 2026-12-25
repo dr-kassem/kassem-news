@@ -331,6 +331,7 @@ def _notify_new_strikes(items: list[dict]) -> None:
                         "renotify": True,
                     },
                     strike_kind=kind,
+                    commit=True,
                 )
         finally:
             db.close()

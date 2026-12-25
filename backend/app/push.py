@@ -89,12 +89,13 @@ def _matches_prefs(prefs: dict, kind: str, *, region: str | None = None, strike_
     return False
 
 
-def broadcast(db: Session, kind: str, payload: dict, *, region: str | None = None, strike_kind: str | None = None) -> int:
+def broadcast(db: Session, kind: str, payload: dict, *, region: str | None = None, strike_kind: str | None = None, commit: bool = False) -> int:
     """Send to all active matching subscriptions. Returns sent count."""
     if not settings.push_configured:
         return 0
     rows = db.scalars(select(PushSubscription).where(PushSubscription.is_active == True)).all()  # noqa: E712
     sent = 0
+    changed = False
     for row in rows:
         prefs = _parse_prefs(row.prefs_json)
         if not _matches_prefs(prefs, kind, region=region, strike_kind=strike_kind):
@@ -104,5 +105,10 @@ def broadcast(db: Session, kind: str, payload: dict, *, region: str | None = Non
             sent += 1
         elif status in (404, 410):
             row.is_active = False
-    db.commit()
+            changed = True
+    if changed and commit:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
     return sent

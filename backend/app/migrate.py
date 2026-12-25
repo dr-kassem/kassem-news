@@ -66,7 +66,19 @@ def _rebrand_google_search_sources(db: Session) -> None:
     logger.info("migration: rebranded %d Google search source(s)", len(rows))
 
 
+def _ensure_push_subscriptions(engine: Engine) -> None:
+    # create_all handles fresh DBs; this handles existing DBs missing the table.
+    insp = inspect(engine)
+    if "push_subscriptions" in insp.get_table_names():
+        return
+    from app.models import PushSubscription
+
+    PushSubscription.__table__.create(bind=engine)
+    logger.info("migration: created push_subscriptions table")
+
+
 def run_migrations(engine: Engine, db: Session) -> None:
     _add_is_strike(engine, db)
     _add_video_url(engine)
     _rebrand_google_search_sources(db)
+    _ensure_push_subscriptions(engine)
