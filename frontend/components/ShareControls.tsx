@@ -56,12 +56,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export default function ShareControls({ title, url, summary, shareUrl }: Props) {
   const [copied, setCopied] = useState(false);
   const [makingCard, setMakingCard] = useState(false);
+  const [notice, setNotice] = useState("");
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const isLocalApp = origin.startsWith("capacitor://") || origin.startsWith("http://localhost") || origin.startsWith("https://localhost");
   const fullUrl = shareUrl || (isLocalApp ? "" : (typeof window !== "undefined" ? new URL(url, origin).toString() : url));
   const message = fullUrl ? `${title}\n${fullUrl}` : title;
   const encoded = encodeURIComponent(fullUrl || "https://github.com/dr-kassem/kassem-news");
   const text = encodeURIComponent(message);
+
+  function flash(msg: string) {
+    setNotice(msg);
+    setTimeout(() => setNotice(""), 2500);
+  }
 
   const targets = [
     { label: "X", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encoded}` },
@@ -178,20 +184,44 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
 
       const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("no blob");
-      const file = new File([blob], "kassem-news-share.png", { type: "image/png" });
+      const fileName = `kassem-news-share-${Date.now()}.png`;
+      const file = new File([blob], fileName, { type: "image/png" });
 
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title, text: message });
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "kassem-news-share.png";
-        a.click();
-        URL.revokeObjectURL(a.href);
+      // 1) Native share with image (best on mobile)
+      if (navigator.canShare) {
+        try {
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title, text: message });
+            return;
+          }
+        } catch (shareErr: any) {
+          if (shareErr?.name === "AbortError") return;
+          // continue to other fallbacks
+        }
+        // 2) Share text only if file-share unsupported
+        try {
+          await navigator.share({ title, text: message, url: fullUrl || undefined });
+          flash("تمت مشاركة النص (مشاركة الصورة غير مدعومة على هذا الجهاز).");
+          return;
+        } catch (shareErr: any) {
+          if (shareErr?.name === "AbortError") return;
+          // continue to download fallback
+        }
       }
+
+      // 3) Download fallback
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = urlObj;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+      flash("تم تجهيز بطاقة المشاركة.");
     } catch (err) {
       console.error("share card failed", err);
-      try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+      try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); flash("تعذّر إنشاء البطاقة، نُسخ النص."); } catch { flash("تعذّر إنشاء البطاقة على هذا الجهاز."); }
     } finally {
       setMakingCard(false);
     }
@@ -211,6 +241,7 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       <button onClick={shareCard} disabled={makingCard} className="badge border-brand/40 bg-brand/10 text-brand-bright hover:bg-brand/20 transition-colors disabled:opacity-60">
         {makingCard ? "جارٍ التحضير…" : "بطاقة مشاركة"}
       </button>
+      {notice && <span className="text-xs text-ink-muted">{notice}</span>}
     </div>
   );
 }
