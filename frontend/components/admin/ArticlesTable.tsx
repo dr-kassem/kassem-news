@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useState, type ChangeEvent } from "react";
@@ -348,7 +348,7 @@ export default function ArticlesTable({
               ) : (
                 <>
                   <h3 className="font-display text-lg font-extrabold leading-snug">
-                    <Link href={`/article/${a.id}`} target="_blank" className="hover:text-brand-bright">
+                    <Link href={`/article?id=${a.id}`} target="_blank" className="hover:text-brand-bright">
                       {a.title_ar}
                     </Link>
                   </h3>
@@ -389,3 +389,4 @@ export default function ArticlesTable({
     </div>
   );
 }
+

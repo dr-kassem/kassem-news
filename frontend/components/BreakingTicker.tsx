@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import type { Article } from "@/lib/types";
 
 export default function BreakingTicker({ items }: { items: Article[] }) {
@@ -16,7 +16,7 @@ export default function BreakingTicker({ items }: { items: Article[] }) {
             {[...feed, ...feed].map((a, i) => (
               <Link
                 key={`${a.id}-${i}`}
-                href={`/article/${a.id}`}
+                href={`/article?id=${a.id}`}
                 className="mx-6 inline-flex items-center gap-2 text-[13px] font-semibold hover:underline"
               >
                 <span className="h-1 w-1 rounded-full bg-white/70" aria-hidden />
@@ -33,3 +33,4 @@ export default function BreakingTicker({ items }: { items: Article[] }) {
     </div>
   );
 }
+

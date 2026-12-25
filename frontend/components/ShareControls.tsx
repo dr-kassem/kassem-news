@@ -209,16 +209,37 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
         }
       }
 
-      // 3) Download fallback
-      const urlObj = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = urlObj;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
-      flash("تم تجهيز بطاقة المشاركة.");
+      // 3) Download fallback (browser). In APK WebView this may be blocked.
+      try {
+        const urlObj = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = urlObj;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+        flash("تم تجهيز بطاقة المشاركة.");
+        return;
+      } catch {
+        /* continue */
+      }
+
+      // 4) Last resort: open image data URL (user can long-press/save/share)
+      try {
+        const dataUrl = canvas.toDataURL("image/png");
+        const w = window.open(dataUrl, "_blank");
+        if (!w) {
+          // popup blocked; copy text as minimum useful action
+          await navigator.clipboard.writeText(message);
+          flash("تعذّر فتح الصورة تلقائياً، نُسخ نص الخبر.");
+        } else {
+          flash("تم فتح البطاقة. احفظها أو شاركها.");
+        }
+      } catch {
+        await navigator.clipboard.writeText(message);
+        flash("تعذّر إنشاء ملف الصورة، نُسخ نص الخبر.");
+      }
     } catch (err) {
       console.error("share card failed", err);
       try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); flash("تعذّر إنشاء البطاقة، نُسخ النص."); } catch { flash("تعذّر إنشاء البطاقة على هذا الجهاز."); }

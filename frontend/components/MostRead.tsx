@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import type { Article } from "@/lib/types";
 
 export default function MostRead({ articles }: { articles: Article[] }) {
@@ -13,7 +13,7 @@ export default function MostRead({ articles }: { articles: Article[] }) {
             <span className="w-7 shrink-0 font-display text-3xl font-extrabold leading-none text-brand/40">
               {i + 1}
             </span>
-            <Link href={`/article/${a.id}`} className="text-sm font-bold leading-snug hover:text-brand-bright line-clamp-2">
+            <Link href={`/article?id=${a.id}`} className="text-sm font-bold leading-snug hover:text-brand-bright line-clamp-2">
               {a.title_ar}
             </Link>
           </li>
@@ -22,3 +22,4 @@ export default function MostRead({ articles }: { articles: Article[] }) {
     </section>
   );
 }
+

@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import type { Article } from "@/lib/types";
 import { timeAgo, VERIFICATION_LABELS, VERIFICATION_STYLES } from "@/lib/format";
 
@@ -6,7 +6,7 @@ export default function LeadStory({ article }: { article: Article }) {
   return (
     <section className="card card-hover grid overflow-hidden lg:grid-cols-12">
       <Link
-        href={`/article/${article.id}`}
+        href={`/article?id=${article.id}`}
         className="relative block min-h-[260px] overflow-hidden lg:col-span-7 lg:min-h-[420px]"
       >
         {article.image_url ? (
@@ -39,7 +39,7 @@ export default function LeadStory({ article }: { article: Article }) {
           </span>
         </div>
         <h2 className="mt-4 font-display text-3xl font-extrabold leading-[1.2] tracking-tight sm:text-4xl">
-          <Link href={`/article/${article.id}`} className="hover:text-brand-bright">
+          <Link href={`/article?id=${article.id}`} className="hover:text-brand-bright">
             {article.title_ar}
           </Link>
         </h2>
@@ -53,10 +53,11 @@ export default function LeadStory({ article }: { article: Article }) {
             {timeAgo(article.published_at || article.source_published_at)}
           </time>
         </div>
-        <Link href={`/article/${article.id}`} className="btn-primary mt-6 self-start">
+        <Link href={`/article?id=${article.id}`} className="btn-primary mt-6 self-start">
           اقرأ التقرير ←
         </Link>
       </div>
     </section>
   );
 }
+

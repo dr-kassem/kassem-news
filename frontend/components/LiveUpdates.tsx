@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import type { Article, EventItem } from "@/lib/types";
 import { timeAgo } from "@/lib/format";
 
@@ -41,7 +41,7 @@ export default function LiveUpdates({ events, latest }: { events: EventItem[]; l
         {latest.slice(0, 6).map((a, i) => (
           <li key={a.id} className="flex gap-3 border-b border-edge/60 py-2 text-sm last:border-0">
             <span className="w-4 shrink-0 font-bold text-brand">{i + 1}</span>
-            <Link href={`/article/${a.id}`} className="line-clamp-2 hover:text-brand-bright">
+            <Link href={`/article?id=${a.id}`} className="line-clamp-2 hover:text-brand-bright">
               {a.title_ar}
             </Link>
           </li>
@@ -50,3 +50,4 @@ export default function LiveUpdates({ events, latest }: { events: EventItem[]; l
     </section>
   );
 }
+
