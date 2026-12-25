@@ -43,9 +43,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = reject;
+    // avoid tainting canvas for local assets in WebView/APK
+    if (/^https?:/i.test(src) && typeof window !== "undefined" && !src.startsWith(window.location.origin)) {
+      img.crossOrigin = "anonymous";
+    }
     img.src = src;
   });
 }
