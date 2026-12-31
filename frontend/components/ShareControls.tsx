@@ -258,26 +258,52 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
   }
 
   async function sharePreparedCard() {
-    if (!cardFile) return;
+    if (!cardFile) { flash("لا توجد بطاقة جاهزة."); return; }
     const nav: any = navigator;
-    if (nav.canShare && nav.canShare({ files: [cardFile] })) {
-      try {
-        await nav.share({ files: [cardFile], title, text: message });
-        return;
-      } catch (e: any) {
-        if (e?.name === "AbortError") return;
-      }
-    }
-    // fallback: share text
     try {
-      if (nav.share) {
-        await nav.share({ title, text: message, url: fullUrl || undefined });
+      if (nav.canShare && nav.canShare({ files: [cardFile] })) {
+        await nav.share({ files: [cardFile], title, text: message });
         return;
       }
     } catch (e: any) {
       if (e?.name === "AbortError") return;
     }
-    flash("مشاركة الصورة غير مدعومة هنا. اضغط مطولاً على الصورة لحفظها.");
+    try {
+      if (nav.share) {
+        await nav.share({ title, text: message, url: fullUrl || undefined });
+        flash("تمت مشاركة النص (مشاركة الصورة غير مدعومة على هذا الجهاز).");
+        return;
+      }
+    } catch (e: any) {
+      if (e?.name === "AbortError") return;
+    }
+    await copy();
+    flash("مشاركة الصورة غير مدعومة هنا. نُسخ النص — اضغط مطولاً على الصورة لحفظها.");
+  }
+
+  async function downloadCard() {
+    if (!cardUrl) { flash("لا توجد بطاقة جاهزة."); return; }
+    try {
+      const blob = cardFile || await (await fetch(cardUrl)).blob();
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = urlObj;
+      a.download = "kassem-news-share.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
+      flash("إذا لم يبدأ الحفظ، اضغط مطولاً على الصورة واحفظها.");
+      return;
+    } catch {
+      /* continue */
+    }
+    try {
+      window.open(cardUrl, "_blank");
+      flash("تم فتح الصورة. اضغط مطولاً لحفظها.");
+    } catch {
+      flash("لم ينجح الحفظ تلقائياً. اضغط مطولاً على الصورة.");
+    }
   }
 
   return (
@@ -317,7 +343,7 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
             {notice && <p className="mt-2 text-xs text-brand-bright">{notice}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
-              <a href={cardUrl} download="kassem-news-share.png" className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</a>
+              <button type="button" onClick={downloadCard} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</button>
               <button type="button" onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
             </div>
           </div>
