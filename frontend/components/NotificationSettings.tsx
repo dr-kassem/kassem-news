@@ -1,23 +1,72 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { getApiBase } from "@/lib/api";
 
+type Mode = "instant" | "silent" | "off";
 type Prefs = {
   breaking: boolean;
   strikes: boolean;
   regions: string[];
   strike_kinds: string[];
+  categories: Record<string, boolean>;
+  modes: Record<string, Mode>;
 };
 
-const DEFAULT_PREFS: Prefs = { breaking: true, strikes: true, regions: [], strike_kinds: [] };
+const DEFAULT_CATEGORIES: Record<string, boolean> = {
+  urgent: true,
+  lebanon: false,
+  south_lebanon: false,
+  gaza: false,
+  syria: false,
+  iraq: false,
+  yemen: false,
+  iran: false,
+  drones: true,
+  airstrikes: true,
+  artillery: true,
+  shelling: false,
+};
 
-const STRIKE_KINDS = [
-  { id: "airstrike", label: "غارات جوية" },
-  { id: "drone", label: "مسيّرات" },
-  { id: "artillery", label: "قصف مدفعي" },
-  { id: "shelling", label: "قصف" },
+const DEFAULT_PREFS: Prefs = {
+  breaking: true,
+  strikes: true,
+  regions: [],
+  strike_kinds: [],
+  categories: DEFAULT_CATEGORIES,
+  modes: {},
+};
+
+const GROUPS = [
+  {
+    title: "الأخبار والمناطق",
+    items: [
+      { id: "urgent", label: "عاجل" },
+      { id: "lebanon", label: "لبنان" },
+      { id: "south_lebanon", label: "الجنوب" },
+      { id: "gaza", label: "غزة / فلسطين" },
+      { id: "syria", label: "سوريا" },
+      { id: "iraq", label: "العراق" },
+      { id: "yemen", label: "اليمن" },
+      { id: "iran", label: "إيران" },
+    ],
+  },
+  {
+    title: "أنواع الاستهدافات",
+    items: [
+      { id: "drones", label: "مسيّرات" },
+      { id: "airstrikes", label: "غارات جوية" },
+      { id: "artillery", label: "قصف مدفعي" },
+      { id: "shelling", label: "قصف عام" },
+    ],
+  },
 ];
+
+const MODE_LABEL: Record<Mode, string> = {
+  instant: "فوري",
+  silent: "صامت",
+  off: "إيقاف",
+};
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -32,6 +81,22 @@ async function getSub(): Promise<PushSubscription | null> {
   if (!("serviceWorker" in navigator)) return null;
   const reg = await navigator.serviceWorker.ready;
   return reg.pushManager.getSubscription();
+}
+
+function normalizePrefs(input: any): Prefs {
+  const categories = { ...DEFAULT_CATEGORIES, ...(input?.categories || {}) };
+  const modes: Record<string, Mode> = {};
+  for (const [k, v] of Object.entries(input?.modes || {})) {
+    if (v === "instant" || v === "silent" || v === "off") modes[k] = v;
+  }
+  return {
+    breaking: input?.breaking ?? true,
+    strikes: input?.strikes ?? true,
+    regions: Array.isArray(input?.regions) ? input.regions : [],
+    strike_kinds: Array.isArray(input?.strike_kinds) ? input.strike_kinds : [],
+    categories,
+    modes,
+  };
 }
 
 export default function NotificationSettings() {
@@ -64,7 +129,7 @@ export default function NotificationSettings() {
               const pr = await fetch(`${base}/api/push/prefs?endpoint=${encodeURIComponent(sub.endpoint)}`);
               if (pr.ok) {
                 const pd = await pr.json();
-                if (pd?.prefs) setPrefs({ ...DEFAULT_PREFS, ...pd.prefs });
+                if (pd?.prefs) setPrefs(normalizePrefs(pd.prefs));
               }
             } catch {}
           }
@@ -105,7 +170,7 @@ export default function NotificationSettings() {
       await syncPrefs(prefs, sub);
       setEnabled(true);
       setMsg("تم تفعيل الإشعارات.");
-    } catch (e) {
+    } catch {
       setMsg("تعذّر تفعيل الإشعارات على هذا الجهاز.");
     } finally { setBusy(false); }
   }
@@ -131,24 +196,14 @@ export default function NotificationSettings() {
     if (sub) { try { await syncPrefs(next, sub); } catch {} }
   }
 
-  function toggleKind(kind: string) {
-    const has = prefs.strike_kinds.includes(kind);
-    const strike_kinds = has ? prefs.strike_kinds.filter((k) => k !== kind) : [...prefs.strike_kinds, kind];
-    void updatePrefs({ strike_kinds });
+  function modeOf(key: string): Mode {
+    return prefs.modes[key] || (prefs.categories[key] !== false ? "instant" : "off");
   }
 
-  const regions = [
-    { id: "lebanon", label: "لبنان" },
-    { id: "palestine", label: "فلسطين" },
-    { id: "syria", label: "سوريا" },
-    { id: "iraq", label: "العراق" },
-    { id: "yemen", label: "اليمن" },
-    { id: "iran", label: "إيران" },
-  ];
-  function toggleRegion(id: string) {
-    const has = prefs.regions.includes(id);
-    const next = has ? prefs.regions.filter((r) => r !== id) : [...prefs.regions, id];
-    void updatePrefs({ regions: next });
+  async function setMode(key: string, mode: Mode) {
+    const modes = { ...prefs.modes, [key]: mode };
+    const categories = { ...prefs.categories, [key]: mode !== "off" };
+    await updatePrefs({ modes, categories });
   }
 
   return (
@@ -156,8 +211,9 @@ export default function NotificationSettings() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">الإشعارات</p>
-          <h2 className="mt-1 text-lg font-extrabold text-ink">إشعارات فورية</h2>
-          <p className="mt-1 text-sm text-ink-muted">تنبيه عند خبر عاجل أو غارة جديدة، مع خيارات تختارها أنت.</p>
+          <h2 className="mt-1 text-lg font-extrabold text-ink">تخصيص التنبيهات</h2>
+          <p className="mt-1 text-sm text-ink-muted">اختر الاهتمامات ونوع الإشعار لكل تصنيف (فوري / صامت / إيقاف).</p>
+          <p className="mt-1 text-xs text-ink-muted">«عاجل» = كل الأخبار العاجلة. إذا أردت مناطق محددة فقط، أوقف «عاجل» وفعّل المناطق أدناه.</p>
         </div>
         <span className={`badge ${enabled ? "border-brand/40 text-brand-bright" : "border-edge text-ink-muted"}`}>{enabled ? "مفعّلة" : "غير مفعّلة"}</span>
       </div>
@@ -167,7 +223,7 @@ export default function NotificationSettings() {
       ) : configured === false ? (
         <p className="mt-4 text-sm text-ink-muted">ميزة الإشعارات غير مفعّلة على الخادم حالياً (بحاجة لمفاتيح VAPID). سنفعّلها قريباً.</p>
       ) : (
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 space-y-5">
           <div className="flex flex-wrap gap-2">
             {!enabled ? (
               <button onClick={enable} disabled={busy} className="btn-primary px-4 py-2 text-sm disabled:opacity-60">{busy ? "جارٍ التفعيل…" : "تفعيل الإشعارات"}</button>
@@ -177,36 +233,33 @@ export default function NotificationSettings() {
             {permission === "denied" && <span className="text-xs text-red-400">إذن الإشعارات مرفوض من إعدادات المتصفح.</span>}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center justify-between gap-3 border border-edge px-3 py-2">
-              <span className="text-sm text-ink">عاجل</span>
-              <input type="checkbox" checked={prefs.breaking} onChange={(e) => void updatePrefs({ breaking: e.target.checked })} />
-            </label>
-            <label className="flex items-center justify-between gap-3 border border-edge px-3 py-2">
-              <span className="text-sm text-ink">غارات/استهدافات</span>
-              <input type="checkbox" checked={prefs.strikes} onChange={(e) => void updatePrefs({ strikes: e.target.checked })} />
-            </label>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold text-ink-muted">مناطق العاجل (اتركها فارغة = كل المناطق)</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {regions.map((r) => {
-                const on = prefs.regions.includes(r.id);
-                return <button key={r.id} onClick={() => toggleRegion(r.id)} className={`badge ${on ? "border-brand/40 bg-brand/10 text-brand-bright" : "border-edge text-ink-muted"}`}>{r.label}</button>;
-              })}
+          {GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="text-xs font-semibold text-ink-muted">{group.title}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {group.items.map((item) => {
+                  const mode = modeOf(item.id);
+                  return (
+                    <div key={item.id} className="flex items-center justify-between gap-2 border border-edge px-3 py-2">
+                      <span className="text-sm text-ink">{item.label}</span>
+                      <div className="flex gap-1">
+                        {(["instant", "silent", "off"] as Mode[]).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => void setMode(item.id, m)}
+                            className={`badge px-2 py-1 text-xs ${mode === m ? "border-brand/40 bg-brand/10 text-brand-bright" : "border-edge text-ink-muted"}`}
+                          >
+                            {MODE_LABEL[m]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold text-ink-muted">نوع الغارة (اتركها فارغة = كل الأنواع)</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {STRIKE_KINDS.map((k) => {
-                const on = prefs.strike_kinds.includes(k.id);
-                return <button key={k.id} onClick={() => toggleKind(k.id)} className={`badge ${on ? "border-brand/40 bg-brand/10 text-brand-bright" : "border-edge text-ink-muted"}`}>{k.label}</button>;
-              })}
-            </div>
-          </div>
+          ))}
 
           {msg && <p className="text-xs text-ink-muted">{msg}</p>}
         </div>

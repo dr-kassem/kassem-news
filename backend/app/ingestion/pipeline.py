@@ -233,6 +233,7 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
                         "renotify": True,
                     },
                     region=region_slug,
+                    title=article.title_ar,
                 )
             except Exception:
                 logger.warning("push broadcast failed for breaking article_id=%s", article.id)

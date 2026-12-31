@@ -1,4 +1,4 @@
-﻿self.addEventListener("install", (event) => {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
@@ -16,6 +16,7 @@ self.addEventListener("push", (event) => {
     badge: "/icon-192.png",
     tag: data.tag || "kassem-news",
     renotify: Boolean(data.renotify),
+    silent: Boolean(data.silent),
     data: { url: data.url || "/" },
     dir: "rtl",
     lang: "ar",

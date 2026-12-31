@@ -331,6 +331,7 @@ def _notify_new_strikes(items: list[dict]) -> None:
                         "renotify": True,
                     },
                     strike_kind=kind,
+                    title=f"{label}: {place}",
                     commit=True,
                 )
         finally:

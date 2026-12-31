@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
@@ -41,7 +41,7 @@ def subscribe(payload: SubscribeIn, db: Session = Depends(get_db)) -> dict:
     endpoint = (payload.endpoint or "").strip()
     if not endpoint.startswith("https://"):
         raise HTTPException(status_code=400, detail="endpoint غير صالح")
-    prefs = {**DEFAULT_PREFS, **(payload.prefs or {})}
+    prefs = _parse_prefs(json.dumps(payload.prefs or {}, ensure_ascii=False))
     row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == endpoint))
     now = datetime.now(timezone.utc)
     if row is None:
