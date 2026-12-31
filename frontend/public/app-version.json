@@ -1,5 +1,5 @@
 ﻿{
     "apkUrl":  "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk",
-    "version":  "2026.12.31.3",
-    "notes":  "إصلاح نهائي لمشاركة/حفظ بطاقة الخبر"
+    "version":  "2026.12.31.4",
+    "notes":  "مشاركة البطاقة تعمل عبر قائمة المشاركة بالنظام"
 }

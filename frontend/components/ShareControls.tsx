@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
 
 type Props = { title: string; url: string; summary?: string; shareUrl?: string };
 
@@ -259,6 +260,28 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
 
   async function sharePreparedCard() {
     if (!cardFile) { flash("لا توجد بطاقة جاهزة."); return; }
+    // Native (Capacitor) share via Filesystem -> Share sheet
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { Filesystem, Directory } = await import("@capacitor/filesystem");
+        const { Share } = await import("@capacitor/share");
+        const base64 = (cardUrl || "").split(",")[1];
+        if (!base64) throw new Error("no image data");
+        const fileName = `kassem-news-share-${Date.now()}.png`;
+        const written = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
+        await Share.share({
+          title,
+          text: message,
+          files: [written.uri],
+          dialogTitle: "مشاركة البطاقة",
+        });
+        return;
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+        // fall through to web fallbacks
+      }
+    }
+
     const nav: any = navigator;
     try {
       if (nav.canShare && nav.canShare({ files: [cardFile] })) {
@@ -278,11 +301,33 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       if (e?.name === "AbortError") return;
     }
     await copy();
-    flash("مشاركة الصورة غير مدعومة هنا. نُسخ النص — اضغط مطولاً على الصورة لحفظها.");
+    flash("تم نسخ النص. لم تنجح مشاركة الصورة على هذا الجهاز.");
   }
 
   async function downloadCard() {
     if (!cardUrl) { flash("لا توجد بطاقة جاهزة."); return; }
+    // Native save to Documents then share/open
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { Filesystem, Directory } = await import("@capacitor/filesystem");
+        const { Share } = await import("@capacitor/share");
+        const base64 = (cardUrl || "").split(",")[1];
+        if (!base64) throw new Error("no image data");
+        const fileName = `kassem-news-share-${Date.now()}.png`;
+        const written = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
+        try {
+          await Share.share({ title: "حفظ البطاقة", files: [written.uri], dialogTitle: "حفظ/مشاركة البطاقة" });
+          return;
+        } catch {
+          // ignore and report path
+        }
+        flash("تم تجهيز البطاقة. استخدم زر مشاركة الصورة.");
+        return;
+      } catch (e) {
+        console.warn("native save failed", e);
+        // fall through
+      }
+    }
     try {
       const blob = cardFile || await (await fetch(cardUrl)).blob();
       const urlObj = URL.createObjectURL(blob);
@@ -293,17 +338,12 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
-      flash("إذا لم يبدأ الحفظ، اضغط مطولاً على الصورة واحفظها.");
+      flash("تم تجهيز البطاقة.");
       return;
     } catch {
       /* continue */
     }
-    try {
-      window.open(cardUrl, "_blank");
-      flash("تم فتح الصورة. اضغط مطولاً لحفظها.");
-    } catch {
-      flash("لم ينجح الحفظ تلقائياً. اضغط مطولاً على الصورة.");
-    }
+    flash("لم ينجح الحفظ تلقائياً. استخدم زر مشاركة الصورة.");
   }
 
   return (
