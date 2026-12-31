@@ -244,11 +244,11 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       }
 
       // 2) Show preview modal (reliable in APK/WebView): user can long-press/save/share image
-      const dataUrl = canvas.toDataURL("image/png");
+      const objUrl = URL.createObjectURL(blob);
       if (cardUrl && cardUrl.startsWith("blob:")) URL.revokeObjectURL(cardUrl);
-      setCardUrl(dataUrl);
+      setCardUrl(objUrl);
       setCardFile(file);
-      flash("تم تجهيز البطاقة. اضغط مطولاً على الصورة لحفظها أو مشاركتها.");
+      flash("تم تجهيز البطاقة. اضغط مطولاً على الصورة لحفظها أو شاركها.");
     } catch (err) {
       console.error("share card failed", err);
       try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); flash("تعذّر إنشاء البطاقة، نُسخ النص."); } catch { flash("تعذّر إنشاء البطاقة على هذا الجهاز."); }
@@ -337,13 +337,16 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
               <p className="text-sm font-bold text-ink">بطاقة المشاركة</p>
               <button type="button" onClick={() => setCardUrl("")} className="badge border-edge text-ink-muted">إغلاق</button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
-            <p className="mt-2 text-xs text-ink-muted">إذا لم تعمل الأزرار: اضغط مطولاً على الصورة لحفظها ثم شاركها من المعرض/واتساب.</p>
+            <a href={cardUrl} download="kassem-news-share.png" target="_blank" rel="noopener noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
+            </a>
+            <p className="mt-2 text-xs text-ink-muted">اضغط على الصورة لفتحها/حفظها، أو اضغط مطولاً عليها ثم شاركها من المعرض/واتساب.</p>
             {notice && <p className="mt-2 text-xs text-brand-bright">{notice}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
               <button type="button" onClick={downloadCard} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</button>
+              <a href={cardUrl} download="kassem-news-share.png" target="_blank" rel="noopener noreferrer" className="badge border-edge px-3 py-2 text-sm text-ink-muted">فتح/حفظ</a>
               <button type="button" onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
             </div>
           </div>
