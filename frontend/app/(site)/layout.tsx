@@ -6,6 +6,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import BreakingTicker from "@/components/BreakingTicker";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import UpdateBanner from "@/components/UpdateBanner";
 import UtilityBar from "@/components/UtilityBar";
 import { api } from "@/lib/api";
 import type { Article } from "@/lib/types";
@@ -22,6 +23,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main className="container-page py-6">{children}</main>
       <SiteFooter />
       <AssistantWidget />
+      <UpdateBanner />
     </>
   );
 }

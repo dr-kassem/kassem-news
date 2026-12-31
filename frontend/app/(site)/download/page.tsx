@@ -1,13 +1,7 @@
-﻿import type { Metadata } from "next";
+﻿"use client";
+
 import NotificationSettings from "@/components/NotificationSettings";
-
-export const metadata: Metadata = {
-  title: "تحميل التطبيق",
-  description: "حمّل تطبيق قاسم نيوز على هاتفك الأندرويد.",
-};
-
-const APK_URL =
-  "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk";
+import { APK_URL, APP_VERSION } from "@/lib/version";
 
 export default function DownloadPage() {
   return (
@@ -30,7 +24,7 @@ export default function DownloadPage() {
           >
             تحميل التطبيق (APK)
           </a>
-          <span className="text-xs text-ink-muted">الإصدار الحالي · Android</span>
+          <span className="text-xs text-ink-muted">الإصدار {APP_VERSION} · Android</span>
         </div>
 
         <div className="mt-8 space-y-3 border-t border-edge pt-5 text-sm text-ink-muted">
