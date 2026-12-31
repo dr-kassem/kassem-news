@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { Capacitor } from "@capacitor/core";
 
 type Props = { title: string; url: string; summary?: string; shareUrl?: string };
 
@@ -41,19 +40,6 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    // avoid tainting canvas for local assets in WebView/APK
-    if (/^https?:/i.test(src) && typeof window !== "undefined" && !src.startsWith(window.location.origin)) {
-      img.crossOrigin = "anonymous";
-    }
-    img.src = src;
-  });
-}
-
 export default function ShareControls({ title, url, summary, shareUrl }: Props) {
   const [copied, setCopied] = useState(false);
   const [makingCard, setMakingCard] = useState(false);
@@ -67,17 +53,17 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
   const encoded = encodeURIComponent(fullUrl || "https://github.com/dr-kassem/kassem-news");
   const text = encodeURIComponent(message);
 
-  function flash(msg: string) {
-    setNotice(msg);
-    setTimeout(() => setNotice(""), 2500);
-  }
-
   const targets = [
+    { label: "واتساب", href: `https://wa.me/?text=${text}` },
+    { label: "تيليغرام", href: `https://t.me/share/url?url=${encoded}&text=${encodeURIComponent(title)}` },
     { label: "X", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encoded}` },
     { label: "فيسبوك", href: `https://www.facebook.com/sharer/sharer.php?u=${encoded}` },
-    { label: "واتساب", href: `https://wa.me/?text=${text}` },
-    { label: "تيليجرام", href: `https://t.me/share/url?url=${encoded}&text=${encodeURIComponent(title)}` },
   ];
+
+  function flash(msg: string) {
+    setNotice(msg);
+    setTimeout(() => setNotice(""), 2600);
+  }
 
   async function copy() {
     try {
@@ -86,7 +72,6 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       setTimeout(() => setCopied(false), 2000);
       flash("تم نسخ النص.");
     } catch {
-      // fallback for WebView
       try {
         const ta = document.createElement("textarea");
         ta.value = message;
@@ -122,7 +107,6 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
 
   function openExternal(href: string) {
     try {
-      // Works in browser; in Capacitor opens via system handler when possible.
       const w = window.open(href, "_blank", "noopener,noreferrer");
       if (!w) window.location.href = href;
     } catch {
@@ -130,108 +114,126 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
     }
   }
 
+  function nativeShareCard(): Promise<boolean> {
+    return (async () => {
+      try {
+        const Cap: any = (window as any).Capacitor;
+        const plugin = Cap?.Plugins?.ShareCard;
+        if (!plugin?.share) return false;
+        const base64 = (cardUrl || "").split(",")[1];
+        if (!base64) return false;
+        await plugin.share({ base64, title, text: message });
+        return true;
+      } catch (e) {
+        console.warn("native share card failed", e);
+        return false;
+      }
+    })();
+  }
+
   async function shareCard() {
-    if (makingCard) return;
     setMakingCard(true);
+    setNotice("");
     try {
-      const QRMod: any = await import("qrcode");
-      const QRCode = QRMod?.default?.toDataURL ? QRMod.default : QRMod;
-      const W = 1200;
-      const H = 630;
+      const W = 1080;
+      const H = 1350;
       const canvas = document.createElement("canvas");
       canvas.width = W;
       canvas.height = H;
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no-canvas");
 
-      ctx.fillStyle = "#1c1917";
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#1a1613");
+      bg.addColorStop(1, "#0f0d0b");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
-      const glow = ctx.createRadialGradient(W - 100, 0, 40, W - 100, 0, 420);
-      glow.addColorStop(0, "rgba(234,88,12,0.35)");
-      glow.addColorStop(1, "rgba(234,88,12,0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#ea580c";
-      ctx.fillRect(0, 0, W, 8);
-      ctx.fillRect(0, H - 4, W, 4);
 
-      try {
-        const logo = await loadImage("/logo-source.jpg");
-        ctx.save();
-        roundRect(ctx, 64, 52, 72, 72, 10);
-        ctx.clip();
-        ctx.drawImage(logo, 64, 52, 72, 72);
-        ctx.restore();
-        ctx.strokeStyle = "#ea580c";
-        ctx.lineWidth = 2;
-        roundRect(ctx, 64, 52, 72, 72, 10);
-        ctx.stroke();
-      } catch { /* no logo */ }
+      ctx.fillStyle = "#e86a1a";
+      ctx.fillRect(0, 0, W, 14);
 
-      ctx.direction = "rtl";
+      ctx.fillStyle = "#f5f0ea";
       ctx.textAlign = "right";
-      ctx.fillStyle = "#fafaf9";
-      ctx.font = "800 40px Tahoma, Arial, sans-serif";
-      ctx.fillText("قاسم نيوز", W - 72, 82);
-      ctx.fillStyle = "#ea580c";
-      ctx.font = "700 18px Tahoma, Arial, sans-serif";
-      ctx.fillText("KASSEM NEWS  •  العالم في الصورة الكاملة", W - 72, 118);
+      ctx.direction = "rtl";
+      ctx.font = "bold 54px 'Tajawal','Noto Naskh Arabic',Arial,sans-serif";
+      ctx.fillText("قاسم نيوز", W - 72, 120);
+      ctx.fillStyle = "#c9beb0";
+      ctx.font = "28px 'Tajawal','Noto Naskh Arabic',Arial,sans-serif";
+      ctx.fillText("KASSEM NEWS", W - 72, 162);
 
-      ctx.strokeStyle = "rgba(234,88,12,0.45)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(232,106,26,0.35)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(420, 160);
-      ctx.lineTo(W - 72, 160);
+      ctx.moveTo(72, 200);
+      ctx.lineTo(W - 72, 200);
       ctx.stroke();
 
-      ctx.fillStyle = "#fafaf9";
-      ctx.font = "800 50px Tahoma, Arial, sans-serif";
-      ctx.textAlign = "right";
-      const afterTitleY = wrapText(ctx, title, W - 72, 230, W - 440, 68, 4);
+      ctx.fillStyle = "#f5f0ea";
+      ctx.font = "bold 62px 'Tajawal','Noto Naskh Arabic',Arial,sans-serif";
+      const titleYEnd = wrapText(ctx, title, W - 72, 320, W - 144, 84, 5);
 
       if (summary) {
-        ctx.fillStyle = "#d6d3d1";
-        ctx.font = "400 24px Tahoma, Arial, sans-serif";
-        wrapText(ctx, summary, W - 72, afterTitleY + 20, W - 440, 38, 2);
+        ctx.fillStyle = "#d7cdc1";
+        ctx.font = "36px 'Noto Naskh Arabic','Tajawal',Arial,sans-serif";
+        wrapText(ctx, summary, W - 72, Math.max(titleYEnd + 40, 620), W - 144, 58, 5);
       }
 
-      const qrTarget = fullUrl || "https://raw.githubusercontent.com/dr-kassem/kassem-news/main/frontend/public/downloads/kassem-news.apk";
+      const qrSize = 250;
+      const qrX = 72;
+      const qrY = H - 72 - qrSize;
+      const qrTarget = fullUrl || "https://github.com/dr-kassem/kassem-news";
       try {
-        const qrData = await QRCode.toDataURL(qrTarget, {
-          margin: 1, width: 260,
-          color: { dark: "#1c1917", light: "#fafaf9" },
-          errorCorrectionLevel: "M",
+        const QRCode = (await import("qrcode")).default;
+        const qrDataUrl = await QRCode.toDataURL(qrTarget, {
+          width: qrSize,
+          margin: 1,
+          color: { dark: "#111111", light: "#f5f0ea" },
         });
-        const qrImg = await loadImage(qrData);
-        const qrX = 72;
-        const qrY = H - 320;
-        const qrSize = 240;
-        ctx.fillStyle = "#fafaf9";
-        roundRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 48, 14);
+        const qrImg = new Image();
+        await new Promise<void>((resolve, reject) => {
+          qrImg.onload = () => resolve();
+          qrImg.onerror = () => reject(new Error("qr-load"));
+          qrImg.src = qrDataUrl;
+        });
+        ctx.fillStyle = "#f5f0ea";
+        roundRect(ctx, qrX - 12, qrY - 12, qrSize + 24, qrSize + 24, 12);
         ctx.fill();
         ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-        ctx.fillStyle = "#44403c";
-        ctx.font = "700 16px Tahoma, Arial, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(fullUrl ? "امسح لفتح الخبر" : "امسح لتحميل التطبيق", qrX + qrSize / 2, qrY + qrSize + 28);
-      } catch (qrErr) {
-        console.warn("QR generation failed", qrErr);
+      } catch {
+        ctx.fillStyle = "#c9beb0";
+        ctx.font = "24px Tajawal,Arial,sans-serif";
+        ctx.fillText("kassem.news", qrX + qrSize, qrY + qrSize - 10);
       }
 
       ctx.textAlign = "right";
-      ctx.fillStyle = "#a8a29e";
-      ctx.font = "22px Tahoma, Arial, sans-serif";
-      const date = new Date().toLocaleDateString("ar-LB", { year: "numeric", month: "long", day: "numeric" });
-      ctx.fillText(date, W - 72, H - 58);
-      ctx.fillStyle = "#78716c";
-      ctx.font = "18px Tahoma, Arial, sans-serif";
-      ctx.fillText("قاسم نيوز", W - 72, H - 28);
+      ctx.fillStyle = "#e86a1a";
+      ctx.font = "bold 30px 'Tajawal','Noto Naskh Arabic',Arial,sans-serif";
+      ctx.fillText("العالم في الصورة الكاملة", W - 72, H - 150);
+      ctx.fillStyle = "#c9beb0";
+      ctx.font = "24px 'Tajawal','Noto Naskh Arabic',Arial,sans-serif";
+      const d = new Date().toLocaleDateString("ar-LB", { year: "numeric", month: "long", day: "numeric" });
+      ctx.fillText(d, W - 72, H - 108);
 
-      const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) throw new Error("no blob");
+      const blob: Blob = await new Promise((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png", 0.95)
+      );
       const fileName = `kassem-news-share-${Date.now()}.png`;
       const file = new File([blob], fileName, { type: "image/png" });
 
-      // 1) Native share with image (best on mobile)
+      const dataUrl = canvas.toDataURL("image/png");
+      setCardUrl(dataUrl);
+      setCardFile(file);
+
+      // Try native share immediately on Android
+      const Cap: any = (window as any).Capacitor;
+      if (Cap?.isNativePlatform?.()) {
+        const ok = await nativeShareCardWithData(dataUrl, title, message);
+        if (ok) return;
+        flash("تم تجهيز البطاقة. اضغط زر مشاركة الصورة.");
+        return;
+      }
+
+      // Web share with files
       if (navigator.canShare) {
         try {
           if (navigator.canShare({ files: [file] })) {
@@ -240,56 +242,53 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
           }
         } catch (shareErr: any) {
           if (shareErr?.name === "AbortError") return;
-          // continue to other fallbacks
         }
       }
 
-      // 2) Show preview modal (reliable in APK/WebView): user can long-press/save/share image
-      const objUrl = URL.createObjectURL(blob);
-      if (cardUrl && cardUrl.startsWith("blob:")) URL.revokeObjectURL(cardUrl);
-      setCardUrl(objUrl);
-      setCardFile(file);
       flash("تم تجهيز البطاقة. اضغط مطولاً على الصورة لحفظها أو شاركها.");
-    } catch (err) {
-      console.error("share card failed", err);
-      try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); flash("تعذّر إنشاء البطاقة، نُسخ النص."); } catch { flash("تعذّر إنشاء البطاقة على هذا الجهاز."); }
+    } catch (e) {
+      console.error("share card failed", e);
+      flash("تعذّر تجهيز البطاقة. جرّب نسخ النص.");
     } finally {
       setMakingCard(false);
     }
   }
 
+  async function nativeShareCardWithData(dataUrl: string, t: string, txt: string): Promise<boolean> {
+    try {
+      const Cap: any = (window as any).Capacitor;
+      const plugin = Cap?.Plugins?.ShareCard;
+      if (!plugin?.share) return false;
+      const base64 = (dataUrl || "").split(",")[1];
+      if (!base64) return false;
+      await plugin.share({ base64, title: t, text: txt });
+      return true;
+    } catch (e) {
+      console.warn("native share failed", e);
+      return false;
+    }
+  }
+
   async function sharePreparedCard() {
-    if (!cardFile) { flash("لا توجد بطاقة جاهزة."); return; }
-    // Native (Capacitor) share via Filesystem -> Share sheet
-    if (Capacitor.isNativePlatform()) {
-      try {
-        const { Filesystem, Directory } = await import("@capacitor/filesystem");
-        const { Share } = await import("@capacitor/share");
-        const base64 = (cardUrl || "").split(",")[1];
-        if (!base64) throw new Error("no image data");
-        const fileName = `kassem-news-share-${Date.now()}.png`;
-        const written = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
-        await Share.share({
-          title,
-          text: message,
-          files: [written.uri],
-          dialogTitle: "مشاركة البطاقة",
-        });
-        return;
-      } catch (e: any) {
-        if (e?.name === "AbortError") return;
-        // fall through to web fallbacks
-      }
+    if (!cardUrl) { flash("لا توجد بطاقة جاهزة."); return; }
+    const Cap: any = (window as any).Capacitor;
+    if (Cap?.isNativePlatform?.()) {
+      const ok = await nativeShareCardWithData(cardUrl, title, message);
+      if (ok) return;
+      flash("لم تنجح مشاركة الصورة. جرّب الضغط المطوّل على الصورة.");
+      return;
     }
 
     const nav: any = navigator;
-    try {
-      if (nav.canShare && nav.canShare({ files: [cardFile] })) {
-        await nav.share({ files: [cardFile], title, text: message });
-        return;
+    if (cardFile) {
+      try {
+        if (nav.canShare && nav.canShare({ files: [cardFile] })) {
+          await nav.share({ files: [cardFile], title, text: message });
+          return;
+        }
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
       }
-    } catch (e: any) {
-      if (e?.name === "AbortError") return;
     }
     try {
       if (nav.share) {
@@ -301,49 +300,31 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       if (e?.name === "AbortError") return;
     }
     await copy();
-    flash("تم نسخ النص. لم تنجح مشاركة الصورة على هذا الجهاز.");
+    flash("تم نسخ النص. اضغط مطولاً على الصورة لحفظها.");
   }
 
   async function downloadCard() {
     if (!cardUrl) { flash("لا توجد بطاقة جاهزة."); return; }
-    // Native save to Documents then share/open
-    if (Capacitor.isNativePlatform()) {
-      try {
-        const { Filesystem, Directory } = await import("@capacitor/filesystem");
-        const { Share } = await import("@capacitor/share");
-        const base64 = (cardUrl || "").split(",")[1];
-        if (!base64) throw new Error("no image data");
-        const fileName = `kassem-news-share-${Date.now()}.png`;
-        const written = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache });
-        try {
-          await Share.share({ title: "حفظ البطاقة", files: [written.uri], dialogTitle: "حفظ/مشاركة البطاقة" });
-          return;
-        } catch {
-          // ignore and report path
-        }
-        flash("تم تجهيز البطاقة. استخدم زر مشاركة الصورة.");
-        return;
-      } catch (e) {
-        console.warn("native save failed", e);
-        // fall through
-      }
+    const Cap: any = (window as any).Capacitor;
+    if (Cap?.isNativePlatform?.()) {
+      const ok = await nativeShareCardWithData(cardUrl, title, message);
+      if (ok) return;
+      flash("اضغط مطولاً على الصورة لحفظها.");
+      return;
     }
     try {
-      const blob = cardFile || await (await fetch(cardUrl)).blob();
-      const urlObj = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = urlObj;
+      a.href = cardUrl;
       a.download = "kassem-news-share.png";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
       flash("تم تجهيز البطاقة.");
       return;
     } catch {
       /* continue */
     }
-    flash("لم ينجح الحفظ تلقائياً. استخدم زر مشاركة الصورة.");
+    flash("اضغط مطولاً على الصورة لحفظها.");
   }
 
   return (
@@ -377,16 +358,13 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
               <p className="text-sm font-bold text-ink">بطاقة المشاركة</p>
               <button type="button" onClick={() => setCardUrl("")} className="badge border-edge text-ink-muted">إغلاق</button>
             </div>
-            <a href={cardUrl} download="kassem-news-share.png" target="_blank" rel="noopener noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
-            </a>
-            <p className="mt-2 text-xs text-ink-muted">اضغط على الصورة لفتحها/حفظها، أو اضغط مطولاً عليها ثم شاركها من المعرض/واتساب.</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
+            <p className="mt-2 text-xs text-ink-muted">اضغط زر مشاركة الصورة. إذا ما زبط، اضغط مطولاً على الصورة.</p>
             {notice && <p className="mt-2 text-xs text-brand-bright">{notice}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
-              <button type="button" onClick={downloadCard} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</button>
-              <a href={cardUrl} download="kassem-news-share.png" target="_blank" rel="noopener noreferrer" className="badge border-edge px-3 py-2 text-sm text-ink-muted">فتح/حفظ</a>
+              <button type="button" onClick={downloadCard} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ/مشاركة</button>
               <button type="button" onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
             </div>
           </div>
