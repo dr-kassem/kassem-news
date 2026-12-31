@@ -305,19 +305,20 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       {notice && <span className="w-full text-xs text-ink-muted">{notice}</span>}
 
       {cardUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-lg border border-edge bg-surface p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal="true">
+          <div className="mx-auto my-4 w-full max-w-lg rounded-lg border border-edge bg-surface p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm font-bold text-ink">بطاقة المشاركة</p>
-              <button onClick={() => setCardUrl("")} className="badge border-edge text-ink-muted">إغلاق</button>
+              <button type="button" onClick={() => setCardUrl("")} className="badge border-edge text-ink-muted">إغلاق</button>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
-            <p className="mt-2 text-xs text-ink-muted">إذا لم تعمل المشاركة: اضغط مطولاً على الصورة لحفظها ثم شاركها يدوياً.</p>
+            <p className="mt-2 text-xs text-ink-muted">إذا لم تعمل الأزرار: اضغط مطولاً على الصورة لحفظها ثم شاركها من المعرض/واتساب.</p>
+            {notice && <p className="mt-2 text-xs text-brand-bright">{notice}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
-              <a href={cardUrl} download={`kassem-news-share-${Date.now()}.png`} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</a>
-              <button onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
+              <button type="button" onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
+              <a href={cardUrl} download="kassem-news-share.png" className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</a>
+              <button type="button" onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
             </div>
           </div>
         </div>
