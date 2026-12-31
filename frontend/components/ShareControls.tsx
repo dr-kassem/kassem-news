@@ -81,8 +81,49 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       await navigator.clipboard.writeText(message);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      flash("تم نسخ النص.");
     } catch {
-      setCopied(false);
+      // fallback for WebView
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = message;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+        flash("تم نسخ النص.");
+      } catch {
+        setCopied(false);
+        flash("تعذّر النسخ.");
+      }
+    }
+  }
+
+  async function shareNative() {
+    const nav: any = navigator;
+    if (nav.share) {
+      try {
+        await nav.share({ title, text: message, url: fullUrl || undefined });
+        return;
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+      }
+    }
+    await copy();
+  }
+
+  function openExternal(href: string) {
+    try {
+      // Works in browser; in Capacitor opens via system handler when possible.
+      const w = window.open(href, "_blank", "noopener,noreferrer");
+      if (!w) window.location.href = href;
+    } catch {
+      window.location.href = href;
     }
   }
 
@@ -251,10 +292,18 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-ink-muted">مشاركة:</span>
+      <button onClick={shareNative} className="badge border-brand/40 bg-brand/10 text-brand-bright hover:bg-brand/20 transition-colors">
+        مشاركة
+      </button>
       {targets.map((t) => (
-        <a key={t.label} href={t.href} target="_blank" rel="noopener noreferrer" className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors">
+        <button
+          key={t.label}
+          type="button"
+          onClick={() => openExternal(t.href)}
+          className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors"
+        >
           {t.label}
-        </a>
+        </button>
       ))}
       <button onClick={copy} className="badge border-edge text-ink-muted hover:text-ink hover:border-brand transition-colors">
         {copied ? "تم النسخ" : "نسخ النص"}
@@ -262,7 +311,7 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
       <button onClick={shareCard} disabled={makingCard} className="badge border-brand/40 bg-brand/10 text-brand-bright hover:bg-brand/20 transition-colors disabled:opacity-60">
         {makingCard ? "جارٍ التحضير…" : "بطاقة مشاركة"}
       </button>
-      {notice && <span className="text-xs text-ink-muted">{notice}</span>}
+      {notice && <span className="w-full text-xs text-ink-muted">{notice}</span>}
     </div>
   );
 }
