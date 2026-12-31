@@ -57,6 +57,8 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
   const [copied, setCopied] = useState(false);
   const [makingCard, setMakingCard] = useState(false);
   const [notice, setNotice] = useState("");
+  const [cardUrl, setCardUrl] = useState<string>("");
+  const [cardFile, setCardFile] = useState<File | null>(null);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const isLocalApp = origin.startsWith("capacitor://") || origin.startsWith("http://localhost") || origin.startsWith("https://localhost");
   const fullUrl = shareUrl || (isLocalApp ? "" : (typeof window !== "undefined" ? new URL(url, origin).toString() : url));
@@ -239,54 +241,43 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
           if (shareErr?.name === "AbortError") return;
           // continue to other fallbacks
         }
-        // 2) Share text only if file-share unsupported
-        try {
-          await navigator.share({ title, text: message, url: fullUrl || undefined });
-          flash("تمت مشاركة النص (مشاركة الصورة غير مدعومة على هذا الجهاز).");
-          return;
-        } catch (shareErr: any) {
-          if (shareErr?.name === "AbortError") return;
-          // continue to download fallback
-        }
       }
 
-      // 3) Download fallback (browser). In APK WebView this may be blocked.
-      try {
-        const urlObj = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = urlObj;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(urlObj), 4000);
-        flash("تم تجهيز بطاقة المشاركة.");
-        return;
-      } catch {
-        /* continue */
-      }
-
-      // 4) Last resort: open image data URL (user can long-press/save/share)
-      try {
-        const dataUrl = canvas.toDataURL("image/png");
-        const w = window.open(dataUrl, "_blank");
-        if (!w) {
-          // popup blocked; copy text as minimum useful action
-          await navigator.clipboard.writeText(message);
-          flash("تعذّر فتح الصورة تلقائياً، نُسخ نص الخبر.");
-        } else {
-          flash("تم فتح البطاقة. احفظها أو شاركها.");
-        }
-      } catch {
-        await navigator.clipboard.writeText(message);
-        flash("تعذّر إنشاء ملف الصورة، نُسخ نص الخبر.");
-      }
+      // 2) Show preview modal (reliable in APK/WebView): user can long-press/save/share image
+      const dataUrl = canvas.toDataURL("image/png");
+      if (cardUrl && cardUrl.startsWith("blob:")) URL.revokeObjectURL(cardUrl);
+      setCardUrl(dataUrl);
+      setCardFile(file);
+      flash("تم تجهيز البطاقة. اضغط مطولاً على الصورة لحفظها أو مشاركتها.");
     } catch (err) {
       console.error("share card failed", err);
       try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); flash("تعذّر إنشاء البطاقة، نُسخ النص."); } catch { flash("تعذّر إنشاء البطاقة على هذا الجهاز."); }
     } finally {
       setMakingCard(false);
     }
+  }
+
+  async function sharePreparedCard() {
+    if (!cardFile) return;
+    const nav: any = navigator;
+    if (nav.canShare && nav.canShare({ files: [cardFile] })) {
+      try {
+        await nav.share({ files: [cardFile], title, text: message });
+        return;
+      } catch (e: any) {
+        if (e?.name === "AbortError") return;
+      }
+    }
+    // fallback: share text
+    try {
+      if (nav.share) {
+        await nav.share({ title, text: message, url: fullUrl || undefined });
+        return;
+      }
+    } catch (e: any) {
+      if (e?.name === "AbortError") return;
+    }
+    flash("مشاركة الصورة غير مدعومة هنا. اضغط مطولاً على الصورة لحفظها.");
   }
 
   return (
@@ -312,6 +303,25 @@ export default function ShareControls({ title, url, summary, shareUrl }: Props) 
         {makingCard ? "جارٍ التحضير…" : "بطاقة مشاركة"}
       </button>
       {notice && <span className="w-full text-xs text-ink-muted">{notice}</span>}
+
+      {cardUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg rounded-lg border border-edge bg-surface p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-sm font-bold text-ink">بطاقة المشاركة</p>
+              <button onClick={() => setCardUrl("")} className="badge border-edge text-ink-muted">إغلاق</button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cardUrl} alt="بطاقة مشاركة" className="w-full rounded border border-edge" />
+            <p className="mt-2 text-xs text-ink-muted">إذا لم تعمل المشاركة: اضغط مطولاً على الصورة لحفظها ثم شاركها يدوياً.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={sharePreparedCard} className="btn-primary px-4 py-2 text-sm">مشاركة الصورة</button>
+              <a href={cardUrl} download={`kassem-news-share-${Date.now()}.png`} className="badge border-edge px-3 py-2 text-sm text-ink-muted">حفظ الصورة</a>
+              <button onClick={copy} className="badge border-edge px-3 py-2 text-sm text-ink-muted">نسخ النص</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
