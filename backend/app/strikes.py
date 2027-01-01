@@ -311,7 +311,7 @@ def _notify_new_strikes(items: list[dict]) -> None:
         return
     try:
         from app.database import SessionLocal
-        from app.push import broadcast
+        from app.push import notify
 
         db = SessionLocal()
         try:
@@ -320,7 +320,7 @@ def _notify_new_strikes(items: list[dict]) -> None:
                 kind = _strike_kind_for_push(item)
                 place = item.get("city_name") or "منطقة"
                 label = item.get("type_label") or "استهداف"
-                broadcast(
+                notify(
                     db,
                     "strike",
                     {
@@ -337,7 +337,7 @@ def _notify_new_strikes(items: list[dict]) -> None:
         finally:
             db.close()
     except Exception as exc:
-        logger.warning("strike push notify failed: %s", exc)
+        logger.warning("strike notify failed: %s", exc)
 
 
 def fetch_reports() -> tuple[list[dict], float]:

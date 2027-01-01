@@ -14,5 +14,8 @@
     "@capacitor/android": "^9.1.1",
     "@capacitor/cli": "^9.1.1",
     "@capacitor/core": "^9.1.1"
+  },
+  "dependencies": {
+    "@capacitor/push-notifications": "^9.0.3"
   }
 }

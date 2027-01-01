@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { getApiBase } from "@/lib/api";
-
-type Mode = "instant" | "silent" | "off";
-type Prefs = {
-  breaking: boolean;
-  strikes: boolean;
-  regions: string[];
-  strike_kinds: string[];
-  categories: Record<string, boolean>;
-  modes: Record<string, Mode>;
-};
+import {
+  disableFcmToken,
+  fcmConfigured,
+  FCM_ENABLED_KEY,
+  FCM_TOKEN_KEY,
+  isNativeApp,
+  loadLocalPrefs,
+  normalizePrefs,
+  registerFcmToken,
+  syncFcmPrefs,
+  type Mode,
+  type Prefs,
+} from "@/lib/fcm";
 
 const DEFAULT_CATEGORIES: Record<string, boolean> = {
   urgent: true,
@@ -83,32 +86,66 @@ async function getSub(): Promise<PushSubscription | null> {
   return reg.pushManager.getSubscription();
 }
 
-function normalizePrefs(input: any): Prefs {
-  const categories = { ...DEFAULT_CATEGORIES, ...(input?.categories || {}) };
-  const modes: Record<string, Mode> = {};
-  for (const [k, v] of Object.entries(input?.modes || {})) {
-    if (v === "instant" || v === "silent" || v === "off") modes[k] = v;
-  }
+function mergePrefs(input: any): Prefs {
+  const base = normalizePrefs(input);
   return {
-    breaking: input?.breaking ?? true,
-    strikes: input?.strikes ?? true,
-    regions: Array.isArray(input?.regions) ? input.regions : [],
-    strike_kinds: Array.isArray(input?.strike_kinds) ? input.strike_kinds : [],
-    categories,
-    modes,
+    ...DEFAULT_PREFS,
+    ...base,
+    categories: { ...DEFAULT_CATEGORIES, ...(base.categories || {}) },
   };
 }
 
 export default function NotificationSettings() {
+  const [native, setNative] = useState(false);
   const [supported, setSupported] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
-  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [permission, setPermission] = useState<string>("unsupported");
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
+    const isNative = isNativeApp();
+    setNative(isNative);
+
+    if (isNative) {
+      setSupported(true);
+      (async () => {
+        try {
+          const [{ PushNotifications }, conf] = await Promise.all([
+            import("@capacitor/push-notifications"),
+            fcmConfigured(),
+          ]);
+          setConfigured(conf);
+          const perm = await PushNotifications.checkPermissions();
+          setPermission(perm.receive);
+          const localEnabled = localStorage.getItem(FCM_ENABLED_KEY) !== "0";
+          const token = localStorage.getItem(FCM_TOKEN_KEY);
+          setEnabled(localEnabled && perm.receive === "granted");
+          if (token) {
+            try {
+              const r = await fetch(`${getApiBase()}/api/push/fcm/prefs?token=${encodeURIComponent(token)}`);
+              if (r.ok) {
+                const d = await r.json();
+                if (d?.prefs) {
+                  setPrefs(mergePrefs(d.prefs));
+                  return;
+                }
+              }
+            } catch {
+              /* ignore */
+            }
+          }
+          const local = loadLocalPrefs();
+          if (local) setPrefs(mergePrefs(local));
+        } catch {
+          setConfigured(false);
+        }
+      })();
+      return;
+    }
+
     const ok = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     setSupported(ok);
     if (!ok) { setPermission("unsupported"); return; }
@@ -129,7 +166,7 @@ export default function NotificationSettings() {
               const pr = await fetch(`${base}/api/push/prefs?endpoint=${encodeURIComponent(sub.endpoint)}`);
               if (pr.ok) {
                 const pd = await pr.json();
-                if (pd?.prefs) setPrefs(normalizePrefs(pd.prefs));
+                if (pd?.prefs) setPrefs(mergePrefs(pd.prefs));
               }
             } catch {}
           }
@@ -142,7 +179,7 @@ export default function NotificationSettings() {
     })();
   }, []);
 
-  async function syncPrefs(next: Prefs, sub: PushSubscription) {
+  async function syncWebPrefs(next: Prefs, sub: PushSubscription) {
     const base = getApiBase();
     const json = sub.toJSON() as any;
     await fetch(`${base}/api/push/subscribe`, {
@@ -155,6 +192,14 @@ export default function NotificationSettings() {
   async function enable() {
     setBusy(true); setMsg("");
     try {
+      if (native) {
+        const token = await registerFcmToken(prefs);
+        if (!token) { setMsg("تعذّر تسجيل الجهاز للإشعارات. تأكد من السماح بالإشعارات في إعدادات الهاتف."); return; }
+        setPermission("granted");
+        setEnabled(true);
+        setMsg("تم تفعيل إشعارات التطبيق (FCM).");
+        return;
+      }
       const base = getApiBase();
       const r = await fetch(`${base}/api/push/vapid-public-key`);
       const d = await r.json();
@@ -167,7 +212,7 @@ export default function NotificationSettings() {
       if (!sub) {
         sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(d.publicKey) });
       }
-      await syncPrefs(prefs, sub);
+      await syncWebPrefs(prefs, sub);
       setEnabled(true);
       setMsg("تم تفعيل الإشعارات.");
     } catch {
@@ -178,6 +223,12 @@ export default function NotificationSettings() {
   async function disable() {
     setBusy(true); setMsg("");
     try {
+      if (native) {
+        await disableFcmToken();
+        setEnabled(false);
+        setMsg("تم إيقاف الإشعارات في هذا التطبيق.");
+        return;
+      }
       const sub = await getSub();
       if (sub) {
         const base = getApiBase();
@@ -192,8 +243,12 @@ export default function NotificationSettings() {
   async function updatePrefs(patch: Partial<Prefs>) {
     const next = { ...prefs, ...patch };
     setPrefs(next);
+    if (native) {
+      await syncFcmPrefs(next);
+      return;
+    }
     const sub = await getSub();
-    if (sub) { try { await syncPrefs(next, sub); } catch {} }
+    if (sub) { try { await syncWebPrefs(next, sub); } catch {} }
   }
 
   function modeOf(key: string): Mode {
@@ -214,14 +269,15 @@ export default function NotificationSettings() {
           <h2 className="mt-1 text-lg font-extrabold text-ink">تخصيص التنبيهات</h2>
           <p className="mt-1 text-sm text-ink-muted">اختر الاهتمامات ونوع الإشعار لكل تصنيف (فوري / صامت / إيقاف).</p>
           <p className="mt-1 text-xs text-ink-muted">«عاجل» = كل الأخبار العاجلة. إذا أردت مناطق محددة فقط، أوقف «عاجل» وفعّل المناطق أدناه.</p>
+          {native && <p className="mt-1 text-xs text-brand-bright">إشعارات التطبيق الأصلي (FCM)</p>}
         </div>
         <span className={`badge ${enabled ? "border-brand/40 text-brand-bright" : "border-edge text-ink-muted"}`}>{enabled ? "مفعّلة" : "غير مفعّلة"}</span>
       </div>
 
       {!supported ? (
-        <p className="mt-4 text-sm text-ink-muted">هذا الجهاز/المتصفح لا يدعم إشعارات الويب.</p>
+        <p className="mt-4 text-sm text-ink-muted">هذا الجهاز/المتصفح لا يدعم الإشعارات.</p>
       ) : configured === false ? (
-        <p className="mt-4 text-sm text-ink-muted">ميزة الإشعارات غير مفعّلة على الخادم حالياً (بحاجة لمفاتيح VAPID). سنفعّلها قريباً.</p>
+        <p className="mt-4 text-sm text-ink-muted">ميزة الإشعارات غير مفعّلة على الخادم حالياً. سنفعّلها قريباً.</p>
       ) : (
         <div className="mt-4 space-y-5">
           <div className="flex flex-wrap gap-2">
@@ -230,7 +286,7 @@ export default function NotificationSettings() {
             ) : (
               <button onClick={disable} disabled={busy} className="badge border-edge px-4 py-2 text-sm text-ink-muted hover:text-ink disabled:opacity-60">{busy ? "..." : "إيقاف الإشعارات"}</button>
             )}
-            {permission === "denied" && <span className="text-xs text-red-400">إذن الإشعارات مرفوض من إعدادات المتصفح.</span>}
+            {permission === "denied" && <span className="text-xs text-red-400">إذن الإشعارات مرفوض من إعدادات الجهاز.</span>}
           </div>
 
           {GROUPS.map((group) => (

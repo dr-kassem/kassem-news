@@ -77,8 +77,19 @@ def _ensure_push_subscriptions(engine: Engine) -> None:
     logger.info("migration: created push_subscriptions table")
 
 
+def _ensure_fcm_tokens(engine: Engine) -> None:
+    insp = inspect(engine)
+    if "fcm_tokens" in insp.get_table_names():
+        return
+    from app.models import FcmToken
+
+    FcmToken.__table__.create(bind=engine)
+    logger.info("migration: created fcm_tokens table")
+
+
 def run_migrations(engine: Engine, db: Session) -> None:
     _add_is_strike(engine, db)
     _add_video_url(engine)
     _rebrand_google_search_sources(db)
     _ensure_push_subscriptions(engine)
+    _ensure_fcm_tokens(engine)

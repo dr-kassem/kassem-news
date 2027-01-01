@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
+import NativeFcm from "@/components/NativeFcm";
 import "./globals.css";
 
 const plexArabic = IBM_Plex_Sans_Arabic({
@@ -49,7 +50,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen bg-base text-ink font-sans">{children}</body>
+      <body className="min-h-screen bg-base text-ink font-sans">
+        <NativeFcm />
+        {children}
+      </body>
     </html>
   );
 }

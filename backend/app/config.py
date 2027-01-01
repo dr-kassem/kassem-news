@@ -136,6 +136,18 @@ class Settings(BaseSettings):
     def push_configured(self) -> bool:
         return bool(self.vapid_public_key.strip() and self.vapid_private_key.strip())
 
+    # --- Firebase Cloud Messaging (native Android APK) ---
+    fcm_server_key: str = Field(default="")
+    fcm_service_account_json: str = Field(default="")
+    fcm_project_id: str = Field(default="")
+
+    @property
+    def fcm_configured(self) -> bool:
+        return bool(
+            self.fcm_server_key.strip()
+            or (self.fcm_service_account_json.strip() and self.fcm_project_id.strip())
+        )
+
 
 @lru_cache
 def get_settings() -> Settings:

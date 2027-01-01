@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import PushSubscription
+from app.models import FcmToken, PushSubscription
 
 logger = logging.getLogger("kassem.push")
 
@@ -226,3 +226,172 @@ def broadcast(
         except Exception:
             db.rollback()
     return sent
+
+
+# --- Firebase Cloud Messaging (native Android APK) ---
+
+_FCM_V1_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+
+
+def _service_account_access_token(sa: dict) -> str:
+    import time
+    import jwt
+    import httpx
+
+    now = int(time.time())
+    assertion = {
+        "iss": sa.get("client_email", ""),
+        "scope": _FCM_V1_SCOPE,
+        "aud": sa.get("token_uri") or "https://oauth2.googleapis.com/token",
+        "iat": now,
+        "exp": now + 3600,
+    }
+    signed = jwt.encode(assertion, sa.get("private_key", ""), algorithm="RS256")
+    with httpx.Client(timeout=10.0) as client:
+        r = client.post(
+            sa.get("token_uri") or "https://oauth2.googleapis.com/token",
+            data={
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": signed,
+            },
+        )
+        r.raise_for_status()
+        return str(r.json()["access_token"])
+
+
+def send_fcm(token: str, payload: dict) -> tuple[bool, int | None]:
+    """Send one FCM message. Supports HTTP v1 (service account) and legacy server key."""
+    import json as _json
+    import httpx
+
+    title = payload.get("title") or "قاسم نيوز"
+    body = payload.get("body") or ""
+    url = payload.get("url") or "/"
+    silent = bool(payload.get("silent"))
+    data = {
+        "title": str(title),
+        "body": str(body),
+        "url": str(url),
+        "tag": str(payload.get("tag") or "kassem-news"),
+    }
+    sa_raw = (settings.fcm_service_account_json or "").strip()
+    if sa_raw and settings.fcm_project_id.strip():
+        try:
+            sa = _json.loads(sa_raw)
+            access = _service_account_access_token(sa)
+            fcm_url = (
+                "https://fcm.googleapis.com/v1/projects/"
+                f"{settings.fcm_project_id.strip()}/messages:send"
+            )
+            message: dict = {
+                "token": token,
+                "notification": {"title": str(title), "body": str(body)},
+                "data": data,
+                "android": {
+                    "notification": {
+                        "silent": silent,
+                        "channel_id": "kassem_news_default",
+                    }
+                },
+            }
+            with httpx.Client(timeout=10.0) as client:
+                r = client.post(
+                    fcm_url,
+                    headers={"Authorization": f"Bearer {access}"},
+                    json={"message": message},
+                )
+                if r.status_code < 300:
+                    return True, r.status_code
+                logger.warning("fcm v1 failed status=%s body=%s", r.status_code, r.text[:300])
+                return False, r.status_code
+        except Exception as exc:
+            logger.warning("fcm v1 error: %s", exc)
+            return False, None
+
+    key = (settings.fcm_server_key or "").strip()
+    if key:
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                r = client.post(
+                    "https://fcm.googleapis.com/fcm/send",
+                    headers={
+                        "Authorization": f"key={key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "to": token,
+                        "notification": {
+                            "title": str(title),
+                            "body": str(body),
+                            "sound": None if silent else "default",
+                        },
+                        "data": data,
+                    },
+                )
+                if r.status_code < 300:
+                    return True, r.status_code
+                logger.warning("fcm legacy failed status=%s body=%s", r.status_code, r.text[:300])
+                return False, r.status_code
+        except Exception as exc:
+            logger.warning("fcm legacy error: %s", exc)
+            return False, None
+    return False, None
+
+
+def broadcast_fcm(
+    db: Session,
+    kind: str,
+    payload: dict,
+    *,
+    region: str | None = None,
+    strike_kind: str | None = None,
+    title: str | None = None,
+    commit: bool = False,
+) -> int:
+    if not settings.fcm_configured:
+        return 0
+    rows = db.scalars(select(FcmToken).where(FcmToken.is_active == True)).all()  # noqa: E712
+    sent = 0
+    changed = False
+    for row in rows:
+        prefs = _parse_prefs(row.prefs_json)
+        matched, mode = _matches_prefs(
+            prefs, kind, region=region, strike_kind=strike_kind, title=title
+        )
+        if not matched:
+            continue
+        final_payload = {**payload}
+        if mode == "silent":
+            final_payload["silent"] = True
+        ok, status = send_fcm(row.token, final_payload)
+        if ok:
+            sent += 1
+        elif status == 404:
+            row.is_active = False
+            changed = True
+    if changed and commit:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+    return sent
+
+
+def notify(
+    db: Session,
+    kind: str,
+    payload: dict,
+    *,
+    region: str | None = None,
+    strike_kind: str | None = None,
+    title: str | None = None,
+    commit: bool = False,
+) -> int:
+    """Broadcast to both Web Push and native FCM subscribers."""
+    total = broadcast(
+        db, kind, payload, region=region, strike_kind=strike_kind, title=title, commit=commit
+    )
+    total += broadcast_fcm(
+        db, kind, payload, region=region, strike_kind=strike_kind, title=title, commit=commit
+    )
+    return total

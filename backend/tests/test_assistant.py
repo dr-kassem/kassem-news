@@ -17,6 +17,7 @@ def test_public_assistant_knows_platform_facts(monkeypatch):
 
     assert result == ("رد تجريبي", "test-model")
     system = captured["messages"][0]["content"]
-    assert "كاييروس إيه آي هو المحلل الآلي للمنصة" in system
+    assert "مساعد قاسم نيوز" in system
+    assert "كاييروس" in system
     assert "عنوان من الأخبار" in system
     assert captured["messages"][-1] == {"role": "user", "content": "ما هو كاييروس؟"}

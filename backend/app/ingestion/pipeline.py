@@ -220,9 +220,9 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
         db.flush()
         if article.is_breaking:
             try:
-                from app.push import broadcast
+                from app.push import notify
 
-                broadcast(
+                notify(
                     db,
                     "breaking",
                     {
@@ -236,7 +236,7 @@ def _store_item(db: Session, source: Source | None, item: FetchedItem, rules: di
                     title=article.title_ar,
                 )
             except Exception:
-                logger.warning("push broadcast failed for breaking article_id=%s", article.id)
+                logger.warning("push notify failed for breaking article_id=%s", article.id)
 
     candidates.append(article)
     return "new", article
