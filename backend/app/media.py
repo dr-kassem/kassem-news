@@ -36,6 +36,19 @@ def _public_url(base_url: str, filename: str) -> str:
     return f"{base_url.rstrip('/')}/uploads/{filename}"
 
 
+def _looks_like_video(head: bytes, suffix: str) -> bool:
+    """Basic container signature check so arbitrary files cannot be stored as media."""
+    if len(head) < 12:
+        return False
+    if suffix in {".mp4", ".m4v", ".mov"}:
+        return head[4:8] == b"ftyp"
+    if suffix == ".webm":
+        return head[:4] == b"\x1a\x45\xdf\xa3"
+    if suffix == ".ogv":
+        return head[:4] == b"OggS"
+    return False
+
+
 async def save_video(file: UploadFile, base_url: str) -> dict:
     """Validate and persist an uploaded video, returning its public URL.
 
@@ -48,12 +61,16 @@ async def save_video(file: UploadFile, base_url: str) -> dict:
         raise HTTPException(status_code=400, detail="صيغة الفيديو غير مدعومة (mp4، webm، mov)")
 
     max_bytes = settings.max_video_mb * 1024 * 1024
+    first_chunk = await file.read(CHUNK_SIZE)
+    if not _looks_like_video(first_chunk, suffix):
+        raise HTTPException(status_code=400, detail="محتوى الملف لا يطابق صيغة فيديو صالحة")
     filename = f"{uuid.uuid4().hex}{suffix}"
     dest = uploads_root() / filename
     size = 0
     try:
         with dest.open("wb") as out:
-            while chunk := await file.read(CHUNK_SIZE):
+            chunk = first_chunk
+            while chunk:
                 size += len(chunk)
                 if size > max_bytes:
                     raise HTTPException(
@@ -61,6 +78,7 @@ async def save_video(file: UploadFile, base_url: str) -> dict:
                         detail=f"حجم الفيديو يتجاوز {settings.max_video_mb} ميغابايت",
                     )
                 out.write(chunk)
+                chunk = await file.read(CHUNK_SIZE)
     except Exception:
         dest.unlink(missing_ok=True)
         raise

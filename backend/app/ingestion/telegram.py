@@ -15,6 +15,7 @@ from dateutil import parser as date_parser
 from app.config import settings
 from app.ingestion import normalize as norm
 from app.ingestion.fetch import FetchResult, FetchedItem
+from app.ssrf import UnsafeUrlError, safe_get
 
 logger = logging.getLogger("kassem.ingest.telegram")
 
@@ -179,9 +180,9 @@ def fetch_telegram_channel(feed_url: str, max_items: int = 40) -> FetchResult:
         "Accept": "text/html,application/xhtml+xml",
     }
     try:
-        with httpx.Client(timeout=settings.ingestion_timeout_seconds, follow_redirects=True) as client:
-            response = client.get(url, headers=headers)
-    except (httpx.HTTPError, httpx.TimeoutException) as exc:
+        with httpx.Client(timeout=settings.ingestion_timeout_seconds) as client:
+            response = safe_get(client, url, headers=headers)
+    except (httpx.HTTPError, httpx.TimeoutException, UnsafeUrlError) as exc:
         return FetchResult(ok=False, items=[], error=f"{type(exc).__name__}: {exc}")
 
     if response.status_code >= 400:

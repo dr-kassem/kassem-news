@@ -107,6 +107,7 @@ export async function registerFcmToken(prefs?: Prefs | null): Promise<string | n
     localStorage.setItem(FCM_ENABLED_KEY, "1");
 
     const toSend = prefs || loadLocalPrefs();
+    if (!/^[A-Za-z0-9:_-]{20,1000}$/.test(token)) return null;
     const r = await fetch(`${getApiBase()}/api/push/fcm/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -119,6 +120,21 @@ export async function registerFcmToken(prefs?: Prefs | null): Promise<string | n
     return token;
   } catch (e) {
     console.warn("fcm register failed", e);
+    return null;
+  }
+}
+
+export async function fetchFcmPrefs(token: string): Promise<any | null> {
+  if (!isNativeApp() || !/^[A-Za-z0-9:_-]{20,1000}$/.test(token)) return null;
+  try {
+    const r = await fetch(`${getApiBase()}/api/push/fcm/prefs/get`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
     return null;
   }
 }

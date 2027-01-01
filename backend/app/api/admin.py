@@ -309,13 +309,19 @@ def unpublish(article_id: int, payload: ArticleActionRequest, db: Session = Depe
     return _set_status(db, article_id, ArticleStatus.unpublished, PublishAction.unpublished, user, payload.note)
 
 
+_CORRECTABLE_FIELDS = frozenset({
+    "title_ar", "summary_ar", "body_ar", "image_url", "video_url",
+    "category_id", "region_id",
+})
+
+
 @router.post("/articles/{article_id}/correct", response_model=ArticleListItem)
 def correct(article_id: int, payload: CorrectionRequest, db: Session = Depends(get_db),
             user: User = Depends(_editor)):
     article = db.get(Article, article_id)
     if article is None:
         raise HTTPException(status_code=404, detail="المقال غير موجود")
-    if not hasattr(article, payload.field):
+    if payload.field not in _CORRECTABLE_FIELDS:
         raise HTTPException(status_code=400, detail="الحقل غير صالح")
     previous = getattr(article, payload.field)
     setattr(article, payload.field, payload.new_value)

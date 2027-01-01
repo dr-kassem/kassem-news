@@ -5,6 +5,7 @@ import { getApiBase } from "@/lib/api";
 import {
   disableFcmToken,
   fcmConfigured,
+  fetchFcmPrefs,
   FCM_ENABLED_KEY,
   FCM_TOKEN_KEY,
   isNativeApp,
@@ -124,17 +125,10 @@ export default function NotificationSettings() {
           const token = localStorage.getItem(FCM_TOKEN_KEY);
           setEnabled(localEnabled && perm.receive === "granted");
           if (token) {
-            try {
-              const r = await fetch(`${getApiBase()}/api/push/fcm/prefs?token=${encodeURIComponent(token)}`);
-              if (r.ok) {
-                const d = await r.json();
-                if (d?.prefs) {
-                  setPrefs(mergePrefs(d.prefs));
-                  return;
-                }
-              }
-            } catch {
-              /* ignore */
+            const d = await fetchFcmPrefs(token);
+            if (d?.prefs) {
+              setPrefs(mergePrefs(d.prefs));
+              return;
             }
           }
           const local = loadLocalPrefs();

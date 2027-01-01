@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { getApiBase } from "@/lib/api";
 import {
   consumePendingNativeUrl,
+  fetchFcmPrefs,
   FCM_ENABLED_KEY,
   FCM_TOKEN_KEY,
   isNativeApp,
@@ -71,11 +72,8 @@ export default function NativeFcm() {
       const token = await registerFcmToken();
       if (!token || cancelled) return;
       try {
-        const r = await fetch(`${getApiBase()}/api/push/fcm/prefs?token=${encodeURIComponent(token)}`);
-        if (r.ok) {
-          const d = await r.json();
-          if (d?.prefs) saveLocalPrefs(normalizePrefs(d.prefs));
-        }
+        const d = await fetchFcmPrefs(token);
+        if (d?.prefs) saveLocalPrefs(normalizePrefs(d.prefs));
       } catch {
         /* ignore */
       }

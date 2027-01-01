@@ -201,7 +201,12 @@ def seed(db: Session) -> None:
 
     ensure_default_rules(db)
 
-    if db.scalar(select(User).where(User.email == settings.admin_email)) is None:
+    _weak_admin_passwords = {"", "ChangeMe123!", "change-me-to-a-strong-password"}
+    if settings.environment == "production" and settings.admin_password.strip() in _weak_admin_passwords:
+        logger.warning(
+            "skipping bootstrap admin creation: ADMIN_PASSWORD is missing or still the default"
+        )
+    elif db.scalar(select(User).where(User.email == settings.admin_email)) is None:
         db.add(User(
             email=settings.admin_email,
             full_name=settings.admin_name,

@@ -28,12 +28,30 @@ from app.publishing import ensure_default_rules
 configure_logging(logging.DEBUG if settings.debug else logging.INFO)
 logger = logging.getLogger("kassem.main")
 
+_WEAK_SECRETS = {"", "change-me-in-production", "replace-with-a-long-random-secret"}
+if settings.environment == "production" and settings.secret_key.strip() in _WEAK_SECRETS:
+    raise RuntimeError("SECRET_KEY must be set to a strong random value in production")
+
 SITE_URL = settings.site_url.rstrip("/")
 
 # --- Naive in-memory rate limiter (per client IP). For multi-worker prod use
 #     a shared store (Redis) or an edge rate limiter. ---
-_HITS: dict[str, deque] = defaultdict(deque)
-_RATE_LIMITED_PREFIXES = ("/api/auth/login", "/api/assistant/chat")
+_HITS: dict[tuple[str, str], deque] = defaultdict(deque)
+_RATE_LIMIT_RULES = {
+    "/api/auth/login": 10,
+    "/api/assistant/chat": 10,
+    "/api/push/subscribe": 30,
+    "/api/push/fcm/register": 30,
+    "/api/push/fcm/prefs": 60,
+    "/api/push/fcm/unregister": 60,
+}
+
+
+def _client_ip(request: Request) -> str:
+    # Cloudflare overwrites CF-Connecting-IP on every request, so it is safe
+    # to prefer over the proxy's socket address.
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    return cf_ip or (request.client.host if request.client else "unknown")
 
 
 def _init_db() -> bool:
@@ -98,21 +116,39 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.environment == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
+        )
+    if request.url.path.startswith("/api/push"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
     path = request.url.path
-    if any(path.startswith(p) for p in _RATE_LIMITED_PREFIXES):
-        ip = request.client.host if request.client else "unknown"
-        now = time.time()
-        bucket = _HITS[ip]
+    ip = _client_ip(request)
+    now = time.time()
+    for prefix, limit in _RATE_LIMIT_RULES.items():
+        if not path.startswith(prefix):
+            continue
+        bucket = _HITS[(ip, prefix)]
         while bucket and now - bucket[0] > 60:
             bucket.popleft()
-        if len(bucket) >= 10:
+        if len(bucket) >= limit:
             return JSONResponse(status_code=429, content={"detail": "طلبات كثيرة جداً. حاول لاحقاً."})
         bucket.append(now)
     return await call_next(request)

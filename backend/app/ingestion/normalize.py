@@ -2,15 +2,14 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import re
 import unicodedata
+from html.parser import HTMLParser
 
 _ARABIC_DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]")
 _TATWEEL = "\u0640"
 _PUNCT = re.compile(r"[^\w\s\u0600-\u06FF]", flags=re.UNICODE)
 _WHITESPACE = re.compile(r"\s+")
-_TAGS = re.compile(r"<[^>]+>")
 _URLS = re.compile(r"https?://\S+|www\.\S+", flags=re.IGNORECASE)
 
 # Common Arabic + English stopwords removed before fingerprinting.
@@ -22,12 +21,47 @@ _STOPWORDS = {
     "as", "at", "by", "with", "from", "that", "this", "it",
 }
 
+_SKIP_TAGS = frozenset({"script", "style", "noscript", "iframe", "object", "embed"})
+
+
+class _TextExtractor(HTMLParser):
+    """HTMLParser-based stripper that handles malformed tags and drops executable blocks."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() in _SKIP_TAGS:
+            self._skip_depth += 1
+        else:
+            self.parts.append(" ")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in _SKIP_TAGS and self._skip_depth:
+            self._skip_depth -= 1
+        self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip_depth:
+            self.parts.append(data)
+
 
 def strip_html(value: str | None) -> str:
     if not value:
         return ""
-    text = html.unescape(_TAGS.sub(" ", value))
-    return _WHITESPACE.sub(" ", text).strip()
+    parser = _TextExtractor()
+    try:
+        parser.feed(value)
+        parser.close()
+    except Exception:
+        # Malformed markup should never break ingestion; fall back to plain text.
+        return _WHITESPACE.sub(" ", value).strip()
+    return _WHITESPACE.sub(" ", "".join(parser.parts)).strip()
 
 
 def strip_urls(value: str | None) -> str:

@@ -121,8 +121,10 @@ def fetch_feed(feed_url: str, max_retries: int | None = None) -> FetchResult:
     last_error = ""
     for attempt in range(retries_allowed + 1):
         try:
-            with httpx.Client(timeout=settings.ingestion_timeout_seconds, follow_redirects=True) as client:
-                response = client.get(feed_url, headers=headers)
+            from app.ssrf import safe_get
+
+            with httpx.Client(timeout=settings.ingestion_timeout_seconds) as client:
+                response = safe_get(client, feed_url, headers=headers)
             if response.status_code >= 400:
                 last_error = f"HTTP {response.status_code}"
                 if response.status_code in (429, 500, 502, 503, 504) and attempt < retries_allowed:

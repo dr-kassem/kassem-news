@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -84,6 +85,20 @@ def get_prefs(endpoint: str, db: Session = Depends(get_db)) -> dict:
     return {"ok": True, "prefs": _parse_prefs(row.prefs_json), "active": row.is_active}
 
 
+_FCM_TOKEN_RE = re.compile(r"^[A-Za-z0-9:_\-]{20,1000}$")
+
+
+def _clean_fcm_token(token: str) -> str:
+    value = (token or "").strip()
+    if not _FCM_TOKEN_RE.fullmatch(value):
+        raise HTTPException(status_code=400, detail="token غير صالح")
+    return value
+
+
+class FcmTokenIn(BaseModel):
+    token: str
+
+
 class FcmRegisterIn(BaseModel):
     token: str
     prefs: dict | None = None
@@ -101,9 +116,7 @@ def fcm_status() -> dict:
 
 @router.post("/fcm/register")
 def fcm_register(payload: FcmRegisterIn, db: Session = Depends(get_db)) -> dict:
-    token = (payload.token or "").strip()
-    if len(token) < 20:
-        raise HTTPException(status_code=400, detail="token غير صالح")
+    token = _clean_fcm_token(payload.token)
     prefs = _parse_prefs(json.dumps(payload.prefs or {}, ensure_ascii=False))
     now = datetime.now(timezone.utc)
     row = db.scalar(select(FcmToken).where(FcmToken.token == token))
@@ -118,9 +131,10 @@ def fcm_register(payload: FcmRegisterIn, db: Session = Depends(get_db)) -> dict:
     return {"ok": True, "prefs": prefs}
 
 
-@router.get("/fcm/prefs")
-def fcm_get_prefs(token: str, db: Session = Depends(get_db)) -> dict:
-    row = db.scalar(select(FcmToken).where(FcmToken.token == token.strip()))
+@router.post("/fcm/prefs/get")
+def fcm_get_prefs(payload: FcmTokenIn, db: Session = Depends(get_db)) -> dict:
+    token = _clean_fcm_token(payload.token)
+    row = db.scalar(select(FcmToken).where(FcmToken.token == token))
     if row is None:
         return {"ok": True, "prefs": DEFAULT_PREFS, "active": False}
     return {"ok": True, "prefs": _parse_prefs(row.prefs_json), "active": row.is_active}
@@ -128,7 +142,7 @@ def fcm_get_prefs(token: str, db: Session = Depends(get_db)) -> dict:
 
 @router.post("/fcm/prefs")
 def fcm_set_prefs(payload: FcmPrefsIn, db: Session = Depends(get_db)) -> dict:
-    token = (payload.token or "").strip()
+    token = _clean_fcm_token(payload.token)
     row = db.scalar(select(FcmToken).where(FcmToken.token == token))
     if row is None:
         raise HTTPException(status_code=404, detail="token غير مسجّل")
@@ -140,8 +154,8 @@ def fcm_set_prefs(payload: FcmPrefsIn, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/fcm/unregister")
-def fcm_unregister(payload: FcmRegisterIn, db: Session = Depends(get_db)) -> dict:
-    token = (payload.token or "").strip()
+def fcm_unregister(payload: FcmTokenIn, db: Session = Depends(get_db)) -> dict:
+    token = _clean_fcm_token(payload.token)
     row = db.scalar(select(FcmToken).where(FcmToken.token == token))
     if row:
         row.is_active = False

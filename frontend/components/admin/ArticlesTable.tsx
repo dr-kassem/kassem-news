@@ -348,7 +348,7 @@ export default function ArticlesTable({
               ) : (
                 <>
                   <h3 className="font-display text-lg font-extrabold leading-snug">
-                    <Link href={`/article?id=${a.id}`} target="_blank" className="hover:text-brand-bright">
+                    <Link href={`/article?id=${a.id}`} target="_blank" rel="noopener noreferrer" className="hover:text-brand-bright">
                       {a.title_ar}
                     </Link>
                   </h3>

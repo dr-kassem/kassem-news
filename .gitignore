@@ -35,3 +35,10 @@ logs/
 # Local artifacts
 *.tsbuildinfo
 old session/
+mobile/www/
+mobile/android/gradle/gradle-daemon-jvm.properties
+mobile-admin/android/gradle/gradle-daemon-jvm.properties
+# Firebase / push credentials (never commit real keys)
+google-services.json
+*.keystore
+*.jks

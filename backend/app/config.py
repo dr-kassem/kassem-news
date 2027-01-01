@@ -70,11 +70,13 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-        # Mobile app (Capacitor) origins.
-        for origin in ("https://localhost", "capacitor://localhost", "http://localhost"):
-            if origin not in origins:
-                origins.append(origin)
-        return origins
+        # In development, always allow Capacitor/local origins. In production
+        # they must be listed explicitly in CORS_ORIGINS (Render blueprint does).
+        if self.environment != "production":
+            for origin in ("https://localhost", "capacitor://localhost", "http://localhost"):
+                if origin not in origins:
+                    origins.append(origin)
+        return list(dict.fromkeys(origins))
 
     @property
     def is_sqlite(self) -> bool:
